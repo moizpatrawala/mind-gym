@@ -115,11 +115,39 @@ Object.assign(GEN, {
   hard() { return GEN[pick(['sq2', 'mul22', 'close', 'sq3', 'div2', 'mul21'])](); },
   exam() { return GEN[pick(['mul11', 'sq5', 'sum10', 'add', 'sub', 'mul21', 'sq2', 'mul22', 'close', 'div1', 'life', 'dow', 'frac', 'div2', 'sq3', 'cube', 'leap'])](); },
 });
-const SPRINTABLE = ['mul11', 'sq5', 'sum10', 'add', 'sub', 'mul21', 'sq2', 'mul22', 'close', 'div1'];
+Object.assign(GEN, {
+  badd() { const a = R(12, 89), b = R(12, 89); return { q: `${a} + ${b}`, a: a + b }; },
+  bsub() { const x = R(41, 99), y = R(12, x - 11); return { q: `${x} − ${y}`, a: x - y }; },
+  bmul() { const a = R(3, 12), b = R(12, 99); return { q: `${a} × ${b}`, a: a * b }; },
+  bdiv() { const d = R(3, 9), r = R(12, 49); return { q: `${d * r} ÷ ${d}`, a: r }; },
+  pct() { const p = pick([5, 10, 15, 20, 25, 30, 50]), n = R(2, 60) * 20; return { q: `${p}% of ${n}`, a: p * n / 100 }; },
+  k1089() { let n; do { n = R(201, 987); } while (Math.abs(Math.floor(n / 100) - n % 10) < 2); return { q: `Start with ${n}`, a: 1089, small: true }; },
+  fact() {
+    const t = R(0, 2);
+    if (t === 0) { const a = R(11, 89), b = R(2, 9); return { q: `${a} + ${b}`, a: a + b, g: 'badd', fact: true }; }
+    if (t === 1) { const x = R(21, 99), y = R(2, 9); return { q: `${x} − ${y}`, a: x - y, g: 'bsub', fact: true }; }
+    const a = R(2, 9), b = R(2, 9); return { q: `${a} × ${b}`, a: a * b, g: 'bmul', fact: true };
+  },
+});
+delete GEN.basic;
+const seen = id => { const r = S.lessons[id]; return !!(r && (r.seen || r.runs)); };
+const SPRINTABLE = ['badd', 'bsub', 'bmul', 'bdiv', 'pct', 'mul11', 'sq5', 'sum10', 'add', 'sub', 'mul21', 'sq2', 'mul22', 'close', 'div1'];
+/* the sprint only ever asks number facts and tricks that have been taught */
 GEN.sprint = () => {
-  const learned = SPRINTABLE.filter(g => LESSONS.some(l => l.drill === g && S.lessons[l.id]?.runs));
-  return learned.length && Math.random() < .45 ? GEN[pick(learned)]() : GEN.basic();
+  const ok = SPRINTABLE.filter(g => LESSONS.some(l => l.drill === g && seen(l.id)));
+  return ok.length && Math.random() < .55 ? GEN[pick(ok)]() : GEN.fact();
 };
+/* every question remembers which method solves it */
+Object.keys(GEN).forEach(k => { const f = GEN[k]; GEN[k] = () => { const it = f(); if (!it.g) it.g = k; return it; }; });
+
+const stepVal = a => typeof a === 'number' ? String(+a.toFixed(4)) : a;
+const howHTML = st => `<ol class="howto">${st.map(x => `<li><span>${esc(x.t)}</span>${x.q !== undefined ? `<b>${esc(x.q)} → ${esc(stepVal(x.a))}</b>` : ''}</li>`).join('')}</ol>`;
+function track(it, ok, ms) {
+  if (!it.g || it.fact) return;
+  const all = S.skill || (S.skill = {}), k = all[it.g];
+  if (!k) all[it.g] = { n: 1, acc: ok ? 1 : 0, ms: ok ? ms : 0, first: ok ? ms : 0 };
+  else { k.n++; const r = Math.max(.12, 1 / k.n); k.acc += ((ok ? 1 : 0) - k.acc) * r; if (ok) { if (!k.first) k.first = ms; k.ms = k.ms ? k.ms * .85 + ms * .15 : ms; } }
+}
 
 /* Major System word encoder — lets any valid word count, not only the standard peg */
 function majorEncode(w) {
@@ -211,15 +239,16 @@ function runQA(opts) {
   const ui = frame(opts.title, opts.seconds ? `${opts.seconds}s sprint` : `${opts.count} questions`);
   ui.help.innerHTML = 'Type the answer — it moves on by itself when right · <kbd>Enter</kbd> give up / next · <kbd>Esc</kbd> quit';
   const st = { res: [], item: null, t0: Date.now(), q0: 0, wait: false, over: false };
-  ui.stage.innerHTML = `<div class="fq"></div><input class="fin" autocomplete="off" spellcheck="false"><div class="ffb"></div><div class="daybtns" hidden></div>`;
-  const q = $('.fq', ui.stage), inp = $('.fin', ui.stage), fb = $('.ffb', ui.stage), days = $('.daybtns', ui.stage);
+  ui.stage.innerHTML = `<div class="fq"></div><input class="fin" autocomplete="off" spellcheck="false"><div class="daybtns" hidden></div><div class="ffb tall"></div>${opts.seconds || opts.exam ? '' : '<button class="toggle" data-how>Show me how <kbd>?</kbd></button>'}`;
+  const q = $('.fq', ui.stage), inp = $('.fin', ui.stage), fb = $('.ffb', ui.stage), days = $('.daybtns', ui.stage), how = $('[data-how]', ui.stage);
   if (opts.seconds) {
     const end = st.t0 + opts.seconds * 1000;
     F._t = setInterval(() => { const left = Math.max(0, end - Date.now()); ui.clock.textContent = Math.ceil(left / 1000) + 's'; ui.bar.style.width = (100 - left / opts.seconds / 10) + '%'; if (!left) finish(); }, 100);
   } else { F._t = setInterval(() => ui.clock.textContent = Math.floor((Date.now() - st.t0) / 1000) + 's', 250); }
   function next() {
     if (!opts.seconds && st.res.length >= opts.count) return finish();
-    let it; do { it = (opts.gen)(); } while (st.item && it.q === st.item.q);
+    let it, t = 0; const g = st.again && GEN[st.again] ? GEN[st.again] : opts.gen, retry = !!st.again; st.again = null; do { it = g(); } while (st.item && it.q === st.item.q && ++t < 40);
+    it.retry = retry; if (how) how.hidden = !howFor(it);
     st.item = it; st.q0 = Date.now(); st.wait = false;
     q.textContent = it.q; q.className = 'fq' + (it.tiny ? ' tiny' : it.small ? ' small' : '');
     inp.value = ''; inp.disabled = false; inp.style.display = ''; inp.placeholder = it.kind === 'yn' ? 'y / n' : it.kind === 'dow' ? 'day' : it.kind === 'word' ? 'word' : '';
@@ -230,11 +259,20 @@ function runQA(opts) {
     if (!opts.seconds) ui.bar.style.width = (st.res.length / opts.count * 100) + '%';
     inp.focus();
   }
+  function help() {
+    const x = howFor(st.item); if (!x || st.wait || st.over || opts.seconds || opts.exam) return;
+    st.item.helped = true; how.hidden = true; fb.innerHTML = howHTML(x); inp.focus();
+  }
+  if (how) how.onclick = help;
   function answer(given) {
-    const it = st.item, ok = check(it, given) === true, ms = Date.now() - st.q0;
-    st.res.push({ q: it.q, a: shown(it), given, ok, ms, hint: it.hint });
-    if (ok) { q.classList.remove('flash-ok'); void q.offsetWidth; q.classList.add('flash-ok'); fb.innerHTML = `<span class="good">✓</span>`; setTimeout(next, it.kind === 'est' || it.kind === 'yn' || it.kind === 'dow' ? 380 : 120); st.wait = 'auto'; }
-    else { st.wait = true; inp.disabled = true; fb.innerHTML = `<span class="bad">${given ? '✗ ' : ''}${esc(shown(it))}</span>${it.hint ? `<small>${esc(it.hint)}</small>` : ''}`; }
+    const it = st.item, right = check(it, given) === true, ok = right && !it.helped, ms = Date.now() - st.q0, x = howFor(it);
+    const hint = it.hint || (x ? x.filter(y => y.q !== undefined).map(y => `${y.q} → ${stepVal(y.a)}`).join(' · ') : '');
+    st.res.push({ q: it.q, a: shown(it), given: right && it.helped ? 'with help' : given, ok, ms, hint, g: it.g });
+    if (!opts.seconds) track(it, ok, ms);
+    if (how) how.hidden = true;
+    if (!ok && !opts.seconds && !opts.exam && !it.retry) st.again = it.g;
+    if (right) { q.classList.remove('flash-ok'); void q.offsetWidth; q.classList.add('flash-ok'); fb.innerHTML = `<span class="good">✓</span>`; setTimeout(next, it.kind === 'est' || it.kind === 'yn' || it.kind === 'dow' ? 380 : 120); st.wait = 'auto'; }
+    else { st.wait = true; inp.disabled = true; fb.innerHTML = `<span class="bad">${given ? '✗ ' : ''}${esc(shown(it))}</span>${opts.exam ? '' : x && !opts.seconds ? howHTML(x) + `<small>${st.again ? 'Next one is the same type. ' : ''}<kbd>Enter</kbd> to carry on</small>` : hint ? `<small>${esc(hint)}</small>` : ''}`; }
   }
   inp.addEventListener('input', () => {
     if (st.wait || st.over) return; const it = st.item, v = inp.value;
@@ -246,6 +284,7 @@ function runQA(opts) {
   days.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b && !st.wait) answer(b.dataset.d); });
   fkeys = e => {
     if (st.over) { if (e.key === 'Enter') { e.preventDefault(); $('[data-done]', F)?.click(); } if (e.key.toLowerCase() === 'r') $('[data-again]', F)?.click(); return; }
+    if (e.key === '?') { e.preventDefault(); return help(); }
     if (e.key !== 'Enter') return; e.preventDefault();
     if (st.wait === true) return next();
     if (st.wait) return;
@@ -255,7 +294,7 @@ function runQA(opts) {
     if (st.over) return; st.over = true; clearInterval(F._t);
     const res = st.res.filter(r => r.given !== undefined), correct = res.filter(r => r.ok).length, total = res.length;
     const acc = total ? correct / total : 0, avg = res.filter(r => r.ok).reduce((a, r) => a + r.ms, 0) / Math.max(1, correct);
-    const sum = { correct, total, acc, avg };
+    const sum = { correct, total, acc, avg, res };
     const note = opts.onDone ? opts.onDone(sum) : '';
     ui.bar.style.width = '100%';
     const misses = res.filter(r => !r.ok);
@@ -270,6 +309,57 @@ function runQA(opts) {
   }
   next();
 }
+
+/* ════════════ GUIDED PRACTICE ════════════
+   Example 1: every step explained. Example 2: just the small questions. Example 3: alone, steps only if stuck. */
+function stepOK(x, raw) {
+  const v = String(raw).trim().toLowerCase().replace(/[,₹%\s]/g, '').replace('−', '-'); if (!v) return false;
+  if (x.a === 'yes' || x.a === 'no') return v[0] === x.a[0];
+  const n = Number(v); return !isNaN(n) && Math.abs(n - x.a) <= (x.tol || 1e-9);
+}
+function runGuided(o) {
+  openFocus(o.accent || 'math'); const ui = frame(o.title, 'step by step'); clearInterval(F._t);
+  const HEAD = ['Example 1 of 3 · follow along', 'Example 2 of 3 · you know the steps', 'Example 3 of 3 · on your own'];
+  let ex = 0, it, steps, si, solo, tries, wait, last = '';
+  const load = () => { let t = 0; do { it = GEN[o.gen](); } while (it.q === last && ++t < 40); last = it.q; steps = howFor(it); si = 0; solo = ex === 2; tries = 0; draw(); };
+  function draw(msg) {
+    wait = false; ui.bar.style.width = (ex / 3 * 100 + (solo ? 0 : si / steps.length * 33)) + '%';
+    const x = steps[si], yn = solo ? it.kind === 'yn' : x.a === 'yes' || x.a === 'no';
+    ui.stage.innerHTML = `<div class="guide"><div class="eyebrow">${HEAD[ex]}</div><div class="gq${it.q.length > 14 ? ' long' : ''}">${esc(it.q)}</div>
+      ${solo ? '' : `<ol class="howto done">${steps.slice(0, si).map(y => `<li><span>${esc(y.t)}</span><b>${esc(y.q)} → ${esc(stepVal(y.a))}</b></li>`).join('')}</ol>`}
+      <div class="gnow">${solo ? '<p>Same steps, in your head. What is the answer?</p>' : `${ex === 0 || msg ? `<p>${esc(x.t)}</p>` : ''}<div class="gs">${esc(x.q)}</div>`}
+      <input class="fin" autocomplete="off" spellcheck="false" placeholder="${yn ? 'y / n' : solo && it.kind === 'dow' ? 'day' : ''}"><div class="gfb">${msg || ''}</div></div></div>`;
+    ui.help.innerHTML = solo ? '<kbd>Enter</kbd> check · <kbd>?</kbd> show me the steps' : 'Type the answer to the small step · <kbd>Enter</kbd> check';
+    const inp = $('.fin', ui.stage); inp.focus();
+    inp.oninput = () => { if (wait) return; if (solo ? !it.kind && check(it, inp.value) === true : !x.tol && stepOK(x, inp.value)) right(); };
+  }
+  function right() {
+    wait = true; const g = $('.gfb', ui.stage); g.innerHTML = '<span class="good">✓</span>'; $('.fin', ui.stage).disabled = true;
+    setTimeout(() => { if (F.hidden || !ui.stage.isConnected) return; tries = 0; if (!solo && si < steps.length - 1) { si++; return draw(); } ex++; if (ex >= 3) return end(); load(); }, solo || si === steps.length - 1 ? 650 : 260);
+  }
+  const reveal = () => { solo = false; si = 0; tries = 0; draw('Let’s take it one step at a time.'); };
+  function submit() {
+    if (wait) return; const inp = $('.fin', ui.stage), x = steps[si]; if (!inp.value.trim()) return;
+    if (solo ? check(it, inp.value) === true : stepOK(x, inp.value)) return right();
+    if (solo) return reveal();
+    if (++tries < 2) { $('.gfb', ui.stage).innerHTML = `<span class="bad">Not quite.</span> ${esc(x.t)} Try again.`; inp.select(); return; }
+    wait = 'shown'; inp.disabled = true; $('.gfb', ui.stage).innerHTML = `It’s <b>${esc(stepVal(x.a))}</b>. Press <kbd>Enter</kbd> to carry on.`;
+  }
+  function end() {
+    ui.bar.style.width = '100%';
+    ui.stage.innerHTML = `<div class="res"><div class="score" style="font-size:72px">You’ve got the method.</div><div class="sub">${SESSION ? 'Now a few on your own. Stuck? Press ? on any question.' : 'Run the drill to lock it in.'}</div><div class="fbtns"><button class="btn" data-done>${doneLabel()} <kbd>Enter</kbd></button></div></div>`;
+    ui.help.textContent = ''; $('[data-done]', F).onclick = () => o.end ? o.end() : closeFocus();
+    fkeys = e => { if (e.key === 'Enter') { e.preventDefault(); $('[data-done]', F)?.click(); } };
+  }
+  fkeys = e => {
+    if (e.key === '?' && solo && !wait) { e.preventDefault(); return reveal(); }
+    if (e.key !== 'Enter') return; e.preventDefault();
+    if (wait === 'shown') { tries = 0; if (si < steps.length - 1) { si++; return draw(); } ex++; return ex >= 3 ? end() : load(); }
+    submit();
+  };
+  load();
+}
+const guideOf = l => l.id === 'm1089' ? 'k1089' : l.track === 'math' && HOW[l.drill] ? l.drill : null;
 
 /* ════════════ RECORDING ════════════ */
 function today() { const k = dkey(); if (!S.days[k]) S.days[k] = { done: {} }; return S.days[k]; }
@@ -316,19 +406,26 @@ function memFinish(ui, o, k, acc, n, detail, fixedN) {
   ui.help.textContent = '';
   fkeys = e => { if (e.target.matches('input') && e.key !== 'Enter') return; if (e.key === 'Enter') { e.preventDefault(); closeFocus(); } if (e.key.toLowerCase() === 'r' && !e.target.matches('input')) MEM[k](o); };
 }
+/* picture ideas are on for the first few goes of each drill, then they are a key press away */
+function coach(k, o) { if (o.test) return false; const c = S.coach || (S.coach = {}); c[k] = (c[k] || 0) + 1; save(); return c[k] <= 4; }
+const ideaBtn = on => `<button class="toggle" data-idea>${on ? 'Hide' : 'Show'} picture ideas <kbd>C</kbd></button>`;
 const norm = s => s.trim().toLowerCase().replace(/[^a-z0-9]/g, '').replace(/(es|s)$/, '');
 
 /* word list → recall in order (used by words + palace) */
 function listDrill(o, k, n, loci) {
   const ui = memFrame(o, loci ? 'memory palace' : 'word list');
-  const words = shuffle(WORDS).slice(0, n);
-  ui.stage.innerHTML = `<div class="stagehead"><h2>Memorise these ${n} ${loci ? 'items in your palace' : 'words, in order'}</h2><p>${loci ? 'Put each one at its spot. Make it big, strange and doing something.' : 'Chain them into a crazy story, or drop them into your palace.'} Press <kbd>Enter</kbd> when ready.</p></div>
-    <div class="study words">${words.map((w, i) => loci ? `<div class="wcell loc"><small>${i + 1} · ${esc(loci[i])}</small><b>${w}</b></div>` : `<div class="wcell"><span>${i + 1}</span><b>${w}</b></div>`).join('')}</div>`;
+  const words = shuffle(WORDS).slice(0, n); let on = coach(k, o);
+  const idea = i => loci ? spotIdea(words[i], loci[i]) : i ? linkIdea(words[i - 1], words[i]) : 'Start here. See it huge, right in front of you.';
+  const cell = (w, i) => `<div class="wcell loc"><small>${i + 1}${loci ? ' · ' + esc(loci[i]) : ''}</small><b>${w}</b>${on ? `<em class="idea">${esc(idea(i))}</em>` : ''}</div>`;
+  const paint = () => {
+  ui.stage.innerHTML = `<div class="stagehead"><h2>Memorise these ${n} ${loci ? 'items in your palace' : 'words, in order'}</h2><p>${loci ? 'Put each one at its spot. Make it big, strange and doing something.' : 'Link each word to the next with one crazy picture. Close your eyes and watch each one for two seconds.'} Press <kbd>Enter</kbd> when ready.</p>${o.test ? '' : ideaBtn(on)}</div>
+    <div class="study vocab">${words.map(cell).join('')}</div>`; const b = $('[data-idea]', ui.stage); if (b) b.onclick = () => { on = !on; paint(); }; };
+  paint();
   ui.help.innerHTML = '<kbd>Enter</kbd> I’m ready · <kbd>Esc</kbd> quit';
-  fkeys = e => { if (e.key === 'Enter') { e.preventDefault(); recall(); } };
+  fkeys = e => { if (e.key.toLowerCase() === 'c' && !o.test) { on = !on; paint(); } if (e.key === 'Enter') { e.preventDefault(); recall(); } };
   function recall() {
     ui.reset();
-    ui.stage.innerHTML = `<div class="stagehead"><h2>Now recall them</h2><p>${loci ? 'Walk your route. What is at each spot?' : 'In order. Leave blanks if stuck.'} <kbd>Enter</kbd> jumps to the next box.</p></div>
+    ui.stage.innerHTML = `<div class="stagehead"><h2>Now recall them</h2><p>${loci ? 'Walk your route. What is at each spot?' : 'In order. Let each picture pull up the next one. Leave blanks if stuck.'} <kbd>Enter</kbd> jumps to the next box.</p></div>
       <div class="recall">${words.map((w, i) => `<label class="rcell">${loci ? `<small>${esc(loci[i])}</small>` : ''}<span>${i + 1}</span><input data-i="${i}" autocomplete="off" spellcheck="false"></label>`).join('')}</div>
       <div class="fbtns" style="margin-top:22px"><button class="btn" data-check>Check answers</button></div>`;
     ui.help.innerHTML = '<kbd>Enter</kbd> next box · on the last box, checks';
@@ -336,8 +433,9 @@ function listDrill(o, k, n, loci) {
     fkeys = e => { if (e.key !== 'Enter') return; e.preventDefault(); const i = ins.indexOf(document.activeElement); if (i >= 0 && i < ins.length - 1) ins[i + 1].focus(); else grade(); };
     $('[data-check]', ui.stage).onclick = grade;
     function grade() {
-      let right = 0;
-      ins.forEach((inp, i) => { const ok = norm(inp.value) === norm(words[i]); if (ok) right++; inp.disabled = true; const c = inp.parentElement; c.classList.add(ok ? 'ok' : 'bad'); if (!ok) c.insertAdjacentHTML('beforeend', `<em>${words[i]}</em>`); });
+      let right = 0; const missed = [];
+      ins.forEach((inp, i) => { const ok = norm(inp.value) === norm(words[i]); if (ok) right++; inp.disabled = true; const c = inp.parentElement; c.classList.add(ok ? 'ok' : 'bad'); if (!ok) { c.insertAdjacentHTML('beforeend', `<em>${words[i]}</em>`); c.title = idea(i); missed.push(i); } });
+      if (missed.length) ui.stage.insertAdjacentHTML('beforeend', `<div class="fixes"><div class="eyebrow">Stronger pictures for the ones you missed</div>${missed.slice(0, 6).map(i => `<p><b>${words[i]}</b> ${esc(idea(i))}</p>`).join('')}</div>`);
       $('[data-check]', ui.stage).remove();
       memFinish(ui, o, k, right / n, n, `${right} of ${n} in the right spot`, !!o.n);
     }
@@ -354,9 +452,10 @@ const MEM = {
   numbers(o) {
     o = Object.assign({ title: 'Number memory' }, o);
     const n = o.n || mlevel('numbers'); const digits = Array.from({ length: n }, () => R(0, 9)).join('');
-    const ui = memFrame(o, `${n} digits`); let pegs = false;
-    const draw = () => `<div class="stagehead"><h2>Memorise ${n} digits</h2><p>Split into pairs, turn each pair into its peg word, chain or place them. <kbd>Enter</kbd> when ready.</p><button class="toggle" data-peg>${pegs ? 'Hide' : 'Show'} peg words <kbd>P</kbd></button></div>
-      <div class="digits">${digits.match(/.{1,2}/g).map(p => `<div><b>${p}</b><small>${pegs && p.length === 2 ? PEGS[+p] : ''}</small></div>`).join('')}</div>`;
+    const ui = memFrame(o, `${n} digits`); let pegs = coach('numbers', o); const prs = digits.match(/.{2}/g) || [];
+    const story = () => `<div class="fixes"><div class="eyebrow">A story for these pairs</div>${prs.map((p, i) => `<p><b>${p}</b> ${i ? esc(linkIdea(PEGS[+prs[i - 1]], PEGS[+p])) : `Start with ${esc(aThing(PEGS[+p]))}, huge, right in front of you.`}</p>`).join('')}</div>`;
+    const draw = () => `<div class="stagehead"><h2>Memorise ${n} digits</h2><p>Split into pairs, turn each pair into its peg word, chain or place them. <kbd>Enter</kbd> when ready.</p><button class="toggle" data-peg>${pegs ? 'Hide' : 'Show'} pegs <kbd>P</kbd></button></div>
+      <div class="digits">${digits.match(/.{1,2}/g).map(p => `<div><b>${p}</b><small>${pegs && p.length === 2 ? PEGS[+p] : ''}</small></div>`).join('')}</div>${pegs ? story() : ''}`;
     const paint = () => { ui.stage.innerHTML = draw(); $('[data-peg]', ui.stage).onclick = () => { pegs = !pegs; paint(); }; };
     paint();
     ui.help.innerHTML = '<kbd>Enter</kbd> I’m ready · <kbd>P</kbd> peg hints';
@@ -379,11 +478,12 @@ const MEM = {
     const n = o.n || mlevel('names'); const names = shuffle(FIRST_NAMES).slice(0, n);
     const jobs = shuffle(JOBS), used = new Set();
     const people = names.map((nm, i) => { let av, t = 0; do { av = avatar(Math.floor(Math.random() * 1e9)); } while (used.has(av.feature) && ++t < 30); used.add(av.feature); return Object.assign({ name: nm, job: jobs[i % jobs.length] }, av); });
-    const ui = memFrame(o, `${n} people`);
-    ui.stage.innerHTML = `<div class="stagehead"><h2>Meet ${n} people</h2><p>Turn each name into an image and glue it to the highlighted feature. <kbd>Enter</kbd> when ready.</p></div>
-      <div class="people">${people.map(p => `<div class="person">${p.svg}<b>${p.name}</b><small>${p.job}</small><div class="feat">${p.feature}</div></div>`).join('')}</div>`;
+    const ui = memFrame(o, `${n} people`); let on = coach('names', o);
+    const paint = () => { ui.stage.innerHTML = `<div class="stagehead"><h2>Meet ${n} people</h2><p>Turn each name into an image and glue it to the feature in blue. Say the name out loud once. <kbd>Enter</kbd> when ready.</p>${ideaBtn(on)}</div>
+      <div class="people">${people.map(p => `<div class="person">${p.svg}<b>${p.name}</b><small>${p.job}</small><div class="feat">${p.feature}</div>${on && NAME_IMG[p.name] ? `<em class="idea">Picture ${esc(NAME_IMG[p.name])}, stuck to the ${esc(p.feature)}.</em>` : ''}</div>`).join('')}</div>`; $('[data-idea]', ui.stage).onclick = () => { on = !on; paint(); }; };
+    paint();
     ui.help.innerHTML = '<kbd>Enter</kbd> I’m ready';
-    fkeys = e => { if (e.key === 'Enter') { e.preventDefault(); recall(); } };
+    fkeys = e => { if (e.key.toLowerCase() === 'c') { on = !on; paint(); } if (e.key === 'Enter') { e.preventDefault(); recall(); } };
     function recall() {
       ui.reset(); const order = shuffle(people.map((p, i) => i));
       ui.stage.innerHTML = `<div class="stagehead"><h2>Who’s who?</h2><p>Shuffled. Type each first name. <kbd>Enter</kbd> moves on.</p></div>
@@ -404,7 +504,7 @@ const MEM = {
     o = Object.assign({ title: 'Major System pegs' }, o);
     runQA({
       title: o.title, count: 20, accent: 'mem',
-      gen: () => { const n = R(o.lo || 0, o.hi ?? 99); return Math.random() < .55 ? { q: pad2(n), a: PEGS[n], code: pad2(n), kind: 'word', hint: `${pad2(n)} = ${DIGIT_SOUNDS[Math.floor(n / 10)]} + ${DIGIT_SOUNDS[n % 10]} · any word with those sounds counts` } : { q: PEGS[n], a: n, small: true, hint: `${PEGS[n]} → ${pad2(n)}` }; },
+      gen: () => { const n = R(o.lo || 0, o.hi ?? 99); return Object.assign({ g: 'peg' }, Math.random() < .55 ? { q: pad2(n), a: PEGS[n], code: pad2(n), kind: 'word', hint: `${pad2(n)} = ${DIGIT_SOUNDS[Math.floor(n / 10)]} + ${DIGIT_SOUNDS[n % 10]} · any word with those sounds counts` } : { q: PEGS[n], a: n, small: true, hint: `${PEGS[n]} → ${pad2(n)}` }); },
       onDone: s => { const msg = memResult('major', s.acc, 20, true); const extra = o.onDone ? o.onDone(s) : ''; return [msg, extra].filter(Boolean).join('<br>'); },
     });
   },
@@ -413,7 +513,7 @@ const MEM = {
     const n = o.n || mlevel('cards');
     const SUITS = [['S', '♠'], ['H', '♥'], ['D', '♦'], ['C', '♣']], RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
     const deck = []; SUITS.forEach(([s, sy]) => RANKS.forEach(r => deck.push({ id: r + s, r, s, sy, red: s === 'H' || s === 'D', w: CARD_WORDS[s][r] })));
-    const seq = shuffle(deck).slice(0, n); let words = false;
+    const seq = shuffle(deck).slice(0, n); let words = coach('cards', o);
     const ui = memFrame(o, `${n} cards`);
     const face = c => `<div class="pcard${c.red ? ' red' : ''}"><span>${c.r}</span><span class="s">${c.sy}</span><span class="r2">${c.r}</span>${words ? `<small>${c.w}</small>` : ''}</div>`;
     const paint = () => { ui.stage.innerHTML = `<div class="stagehead"><h2>Memorise ${n} cards, in order</h2><p>Each card → its word → an image at a palace spot. <kbd>Enter</kbd> when ready.</p><button class="toggle" data-w>${words ? 'Hide' : 'Show'} card words <kbd>W</kbd></button></div><div class="cards" style="row-gap:34px">${seq.map(face).join('')}</div>`; $('[data-w]', ui.stage).onclick = () => { words = !words; paint(); }; };
@@ -444,8 +544,8 @@ Object.assign(MEM, {
     const due = shuffle(VOCAB.filter(([w]) => V[w] && V[w].due <= day)), fresh = shuffle(VOCAB.filter(([w]) => !V[w]));
     const set = [...due, ...fresh, ...shuffle(VOCAB)].filter((x, i, a) => a.indexOf(x) === i).slice(0, n);
     const ui = memFrame(o, `${n} words`);
-    ui.stage.innerHTML = `<div class="stagehead"><h2>${n} words to own</h2><p>For each: find a sound-alike keyword, picture it acting out the meaning. <kbd>Enter</kbd> when ready.</p></div>
-      <div class="study vocab">${set.map(([w, d]) => `<div class="wcell loc"><b>${w}</b><small>${d}</small>${V[w] ? '<span class="rev">review</span>' : ''}</div>`).join('')}</div>`;
+    ui.stage.innerHTML = `<div class="stagehead"><h2>${n} words to own</h2><p>Each has a sound-alike picture. See it for a few seconds, or make up a better one. <kbd>Enter</kbd> when ready.</p></div>
+      <div class="study vocab">${set.map(([w, d]) => `<div class="wcell loc"><b>${w}</b><small>${d}</small>${VOCAB_IMG[w] ? `<em class="idea">${esc(VOCAB_IMG[w])}</em>` : ''}${V[w] ? '<span class="rev">review</span>' : ''}</div>`).join('')}</div>`;
     ui.help.innerHTML = '<kbd>Enter</kbd> I’m ready';
     fkeys = e => { if (e.key === 'Enter') { e.preventDefault(); quiz(); } };
     let i = 0, right = 0; const order = shuffle(set);
@@ -475,7 +575,7 @@ Object.assign(MEM, {
     const n = o.n || mlevel('dates'), set = shuffle(EVENTS).slice(0, n);
     const ui = memFrame(o, `${n} dates`);
     ui.stage.innerHTML = `<div class="stagehead"><h2>Lock in ${n} dates</h2><p>Last two digits → peg word → glue it to the event. <kbd>Enter</kbd> when ready.</p></div>
-      <div class="study vocab">${set.map(([e, y]) => `<div class="wcell loc"><small>${e}</small><b>${y}</b><span class="rev">${PEGS[y % 100]}</span></div>`).join('')}</div>`;
+      <div class="study vocab">${set.map(([e, y]) => `<div class="wcell loc"><small>${e}</small><b>${y}</b><span class="rev">${pad2(y % 100)} = ${PEGS[y % 100]}</span><em class="idea">Put ${esc(aThing(PEGS[y % 100]))}, giant, in the middle of that scene.</em></div>`).join('')}</div>`;
     ui.help.innerHTML = '<kbd>Enter</kbd> I’m ready';
     fkeys = e => { if (e.key === 'Enter') { e.preventDefault(); recall(); } };
     function recall() {
@@ -493,9 +593,9 @@ Object.assign(MEM, {
   },
   pi(o) {
     o = Object.assign({ title: 'Pi' }, o);
-    const n = Math.min(50, o.n || mlevel('pi')), digits = PI.slice(0, n); let pegs = false;
+    const n = Math.min(50, o.n || mlevel('pi')), digits = PI.slice(0, n); let pegs = coach('pi', o);
     const ui = memFrame(o, `${n} decimals`);
-    const paint = () => { ui.stage.innerHTML = `<div class="stagehead"><h2>π = 3.${n} decimals</h2><p>Pairs → pegs → palace. Anything you already know comes first. <kbd>Enter</kbd> when ready.</p><button class="toggle" data-peg>${pegs ? 'Hide' : 'Show'} peg words <kbd>P</kbd></button></div>
+    const paint = () => { ui.stage.innerHTML = `<div class="stagehead"><h2>π = 3.${n} decimals</h2><p>Pairs → pegs → palace. Anything you already know comes first. <kbd>Enter</kbd> when ready.</p><button class="toggle" data-peg>${pegs ? 'Hide' : 'Show'} pegs <kbd>P</kbd></button></div>
       <div class="digits"><div><b>3.</b><small></small></div>${digits.match(/.{1,2}/g).map(p => `<div><b>${p}</b><small>${pegs && p.length === 2 ? PEGS[+p] : ''}</small></div>`).join('')}</div>`; $('[data-peg]', ui.stage).onclick = () => { pegs = !pegs; paint(); }; };
     paint(); ui.help.innerHTML = '<kbd>Enter</kbd> I’m ready · <kbd>P</kbd> peg hints';
     fkeys = e => { if (e.key.toLowerCase() === 'p') { pegs = !pegs; paint(); } if (e.key === 'Enter') { e.preventDefault(); recall(); } };
@@ -541,7 +641,9 @@ function avatar(seed) {
 }
 
 /* ════════════ 90-DAY COURSE ════════════ */
-const INTRO = {}; COURSE_ORDER.forEach((id, i) => INTRO[id] = 1 + Math.round(i * 84 / (COURSE_ORDER.length - 1)));
+const INTRO = {}; COURSE_ORDER.forEach((id, i) => INTRO[id] = i < 8 ? [1, 2, 3, 4, 5, 5, 6, 7][i] : 9 + Math.round((i - 8) * 76 / (COURSE_ORDER.length - 9)));
+const PLAN_V = 3, CORE = ['badd', 'bsub', 'bmul', 'bdiv', 'pct'];
+const weakLessons = () => COURSE_ORDER.map(L).filter(l => { const k = S.skill?.[l.drill]; return l.track === 'math' && seen(l.id) && k && k.n >= 6 && k.acc < .7; });
 const C = () => S.course || (S.course = { day: 1, log: {}, sr: {}, prog: null, lastDate: null });
 const isDone = id => { const r = S.lessons[id]; return r && r.mastered; };
 const SR_GAPS = [1, 2, 4, 7, 12, 20];
@@ -552,18 +654,35 @@ function srPick(list, used) {
 }
 const weekOf = d => Math.ceil(d / 7);
 function buildDay(d) {
-  const st = [{ k: 'warm', t: 'Warm-up sprint', s: '90 seconds, mixed sums', min: 2 }];
+  const st = [{ k: 'warm', t: 'Warm-up sprint', s: 'Only things you already know', min: 2 }];
   if (d > 85) return st.concat(FINALE[d] || FINALE[90]);
-  const known = COURSE_ORDER.filter(id => INTRO[id] <= d).map(L), newL = COURSE_ORDER.filter(id => INTRO[id] === d).map(L);
-  const used = []; const use = l => { used.push(l.id, 'd:' + l.drill + JSON.stringify(l.drillOpts || '')); };
-  newL.forEach(l => { use(l); st.push({ k: 'learn', id: l.id, t: 'Learn · ' + l.title, s: l.tag, min: 3, isNew: true }); if (l.drill) st.push({ k: 'drill', id: l.id, t: 'Practise · ' + l.title, s: l.track === 'math' ? '12 questions' : 'Put it to work', count: 12, min: 3 }); });
-  const math = known.filter(l => l.track === 'math'), mem = known.filter(l => l.track === 'mem');
-  if (!newL.some(l => l.track === 'math')) { const lm = math.filter(l => l.drill && !used.includes(l.id)).pop(); if (lm) { use(lm); st.push({ k: 'drill', id: lm.id, t: 'Practise · ' + lm.title, s: 'Your newest trick, 10 questions', count: 10, min: 3 }); } }
-  const rv = srPick(math, used); if (rv) { use(rv); st.push({ k: 'drill', id: rv.id, t: 'Review · ' + rv.title, s: 'The trick you’re closest to forgetting', count: 8, min: 2 }); }
-  if (!newL.some(l => l.track === 'mem')) { const rm = srPick(mem, used); if (rm) { use(rm); st.push({ k: 'drill', id: rm.id, t: 'Memory · ' + rm.title, s: 'Adapts to how you did last time', min: 4 }); } }
-  if (st.reduce((x, y) => x + (y.min || 3), 0) < 13) st.push({ k: 'qa', gen: 'life', count: 6, t: 'Real-life round', s: 'Tips, discounts, splits, GST', min: 3 });
+  const test = d % 7 === 0, weak = weakLessons().slice(0, 1), due = COURSE_ORDER.filter(id => INTRO[id] <= d && !seen(id)).map(L);
+  const newL = due.slice(0, due.length >= 2 && !weak.length ? 2 : 1);
+  const used = [], use = l => { used.push(l.id, 'd:' + l.drill + JSON.stringify(l.drillOpts || '')); };
+  weak.forEach(l => { use(l); st.push({ k: 'guide', id: l.id, t: 'Fix it · ' + l.title, s: 'Your weak spot, one step at a time', min: 2 }, { k: 'drill', id: l.id, t: 'Try again · ' + l.title, s: '8 questions, help is one key away', count: 8, min: 2 }); });
+  newL.forEach(l => {
+    use(l); st.push({ k: 'learn', id: l.id, t: 'Learn · ' + l.title, s: guideOf(l) ? 'Why it works, then 3 examples together' : 'How it works', min: guideOf(l) ? 4 : 2, isNew: true });
+    if (l.drill) st.push({ k: 'drill', id: l.id, t: 'Practise · ' + l.title, s: l.track === 'math' ? '8 questions, help is one key away' : 'With picture ideas to copy', count: 8, min: l.track === 'math' ? 2 : 4 });
+  });
+  const math = COURSE_ORDER.filter(seen).map(L).filter(l => l.track === 'math' && l.drill), mem = COURSE_ORDER.filter(seen).map(L).filter(l => l.track === 'mem');
+  if (test) {
+    st.push({ k: 'test', t: `Week ${d / 7} checkpoint · maths`, s: '15 questions, same level every week', min: 3 }, { k: 'mem', drill: 'words', test: true, t: `Week ${d / 7} checkpoint · memory`, s: '12 words, no picture ideas', min: 4 });
+  } else {
+    if (newL.length < 2) {
+      const ids = []; for (let i = 0; i < 4; i++) { const l = srPick(math, used); if (!l) break; use(l); ids.push(l.id); }
+      if (ids.length) st.push({ k: 'mix', ids, t: 'Mixed review', s: ids.map(id => L(id).title).join(' · '), count: ids.length > 1 ? 10 : 6, min: 3 });
+    }
+    if (!newL.some(l => l.track === 'mem')) { const rm = srPick(mem, used); if (rm) { use(rm); st.push({ k: 'drill', id: rm.id, t: 'Memory · ' + rm.title, s: 'Adapts to how you did last time', min: 4 }); } }
+  }
   if (READING[d]) st.push({ k: 'read', b: READING[d].b, p: READING[d].p, to: READING[d].to, t: 'Read · ' + BOOKS[READING[d].b].title, s: `Pages ${READING[d].p}–${READING[d].to}`, min: 5 });
+  const mx = st.find(x => x.k === 'mix'); if (mx && mx.ids.length > 1 && st.reduce((x, y) => x + y.min, 0) < 17) { mx.count = 18; mx.min = 5; }
   return st;
+}
+/* shuffled rounds, so every trick appears and you have to choose the method yourself */
+function mixGen(gens) { let bag = []; return () => { if (!bag.length) bag = shuffle(gens); return GEN[bag.pop()](); }; }
+function testDone(day, part) {
+  const T = S.tests || (S.tests = []); let t = T.find(x => x.day === day); if (!t) T.push(t = { day, d: dkey() });
+  Object.assign(t, part); save(); return T.filter(x => x.day < day).pop();
 }
 const FINALE = {
   86: [{ k: 'qa', gen: 'hard', count: 20, t: 'Speed test · 20 hard ones', s: 'Squares, 2-by-2s, division', min: 6 }, { k: 'mem', drill: 'names', t: 'Names & faces', s: 'Your current level', min: 4 }, { k: 'mem', drill: 'vocab', t: 'Vocabulary', s: 'Words due for review', min: 3 }],
@@ -574,7 +693,7 @@ const FINALE = {
 };
 function dayPlan() {
   const c = C();
-  if (!c.prog || c.prog.day !== c.day) { c.prog = { day: c.day, steps: buildDay(Math.min(c.day, COURSE_DAYS)), i: 0 }; save(); }
+  if (!c.prog || c.prog.day !== c.day || (c.prog.v !== PLAN_V && !c.prog.i)) { c.prog = { v: PLAN_V, day: c.day, steps: buildDay(Math.min(c.day, COURSE_DAYS)), i: 0 }; save(); }
   return c.prog;
 }
 const finished = () => C().day > COURSE_DAYS;
@@ -586,6 +705,21 @@ function runStep(st, done) {
   if (st.k === 'learn') return showLearn(L(st.id));
   if (st.k === 'read') return showRead(st);
   if (st.k === 'qa') return runQA({ title: st.t, gen: GEN[st.gen], count: st.count, accent: 'math' });
+  if (st.k === 'guide') return runGuided({ title: st.t, gen: L(st.id).drill });
+  if (st.k === 'mix') {
+    return runQA({ title: st.t, gen: mixGen(st.ids.map(id => L(id).drill)), count: st.count, accent: 'math', onDone: s => {
+      st.ids.forEach(id => { const r = s.res.filter(x => x.g === L(id).drill); if (r.length) { const acc = r.filter(x => x.ok).length / r.length; srUpdate(id, acc); } });
+      const w = weakLessons()[0]; return w ? `<b>${esc(w.title)}</b> is your weak spot. We’ll go through it again next session.` : s.acc >= .9 ? 'You’re picking the right method each time. That’s the real skill.' : 'Anything you missed comes back sooner.';
+    } });
+  }
+  if (st.k === 'test') {
+    const day = C().day, gens = CORE.filter(g => LESSONS.some(l => l.drill === g && seen(l.id)));
+    return runQA({ title: st.t, gen: mixGen(gens.length ? gens : ['fact']), count: 15, exam: true, accent: 'math', onDone: s => {
+      const p = testDone(day, { acc: s.acc, avg: s.avg }); if (!p || p.avg === undefined) return 'That’s your starting line. Same test next week.';
+      return `Last time: ${Math.round(p.acc * 100)}% at ${(p.avg / 1000).toFixed(1)}s each. Now: <b>${Math.round(s.acc * 100)}% at ${(s.avg / 1000).toFixed(1)}s</b>.`;
+    } });
+  }
+  if (st.k === 'mem' && st.test) { const day = C().day; return MEM.words({ title: st.t, n: 12, test: true, onDone: s => { const p = testDone(day, { mem: s.acc }); return p && p.mem !== undefined ? `Last time: ${Math.round(p.mem * 12)} of 12. Now: <b>${Math.round(s.acc * 12)} of 12</b>.` : 'That’s your memory starting line. Same test next week.'; } }); }
   if (st.k === 'mem') return MEM[st.drill]({ title: st.t });
   const l = L(st.id);
   if (l.track === 'math') return runQA({ title: st.t, gen: GEN[l.drill], count: st.count || 10, accent: 'math', onDone: s => { srUpdate(l.id, s.acc); return recordLesson(l.id, s); } });
@@ -598,7 +732,7 @@ function runSession() {
   go();
 }
 function runExtra() {
-  const c = C(), known = COURSE_ORDER.filter(id => INTRO[id] <= Math.min(c.day, COURSE_DAYS)).map(L), used = [];
+  const known = COURSE_ORDER.filter(seen).map(L), used = [];
   const steps = [{ k: 'warm', t: 'Bonus sprint' }];
   [srPick(known.filter(l => l.track === 'math'), used), srPick(known.filter(l => l.track === 'mem'), used)].forEach(l => l && steps.push({ k: 'drill', id: l.id, t: 'Bonus · ' + l.title, count: 8 }));
   let i = 0; SESSION = true;
@@ -613,7 +747,7 @@ function finishDay(pl) {
       <div class="sub">${LESSONS.filter(l => isDone(l.id)).length} of ${LESSONS.length} lessons mastered · best sprint ${Math.max(0, ...S.sprints.map(x => x.c))} · ${Object.keys(S.vocab || {}).length} words · ${S.mem.cards?.best || 0} cards · ${S.mem.pi?.best || 0} digits of π</div>
       <div class="note">You can square numbers, name the day of any date, read minds with 1089, and remember a room full of names. Go show off.</div><div class="fbtns"><button class="btn" data-done>Finish <kbd>Enter</kbd></button></div></div>`
     : `<div class="res"><div class="score">✓</div><div class="sub" style="font-size:22px;color:#f4f1ea">Day ${d} done${streak() > 1 ? ` · ${streak()}-day streak 🔥` : ''}</div>
-      <div class="note">${nxt ? `Tomorrow you learn <b>${esc(L(nxt.id).title)}</b>.` : 'Tomorrow is a practice day — reviews, memory and reading.'}<br>${COURSE_DAYS - d} days to go.</div>
+      <div class="note">${nxt ? `Tomorrow you learn <b>${esc(L(nxt.id).title)}</b>.` : c.day % 7 === 0 ? 'Tomorrow is your weekly checkpoint.' : 'Tomorrow is a practice day: reviews, memory and reading.'}<br>${COURSE_DAYS - d} days to go.</div>
       <div class="fbtns"><button class="btn" data-done>Back to Today <kbd>Enter</kbd></button></div></div>`;
   SESSION = false; F._next = null;
   $('[data-done]', F).onclick = () => closeFocus(true);
@@ -621,11 +755,11 @@ function finishDay(pl) {
 }
 function showLearn(l) {
   openFocus(l.track); const ui = frame(l.title, l.track === 'math' ? 'new trick' : 'new technique'); clearInterval(F._t);
-  ui.stage.innerHTML = `<div class="learn ${l.track}"><div><div class="eyebrow" style="color:#9b978d">${esc(l.tag)}</div><h2>${esc(l.title)}</h2><ol class="lsteps">${l.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>${l.flex ? `<div class="lflex">${esc(l.flex)}</div>` : ''}</div>
+  ui.stage.innerHTML = `<div class="learn ${l.track}"><div><div class="eyebrow" style="color:#9b978d">${esc(l.tag)}</div><h2>${esc(l.title)}</h2><ol class="lsteps">${l.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>${WHY[l.id] ? `<div class="lwhy"><b>Why it works</b>${esc(WHY[l.id])}</div>` : ''}${l.flex ? `<div class="lflex">${esc(l.flex)}</div>` : ''}</div>
     <div class="lex"><div class="eyebrow" style="color:#9b978d">Worked example</div><div class="q">${esc(l.example.q)}</div><ol>${l.example.w.map(w => `<li>${esc(w)}</li>`).join('')}</ol><div class="ans">${esc(l.example.a)}</div>
-    <button class="btn" data-go style="margin-top:22px">${l.drill ? 'Got it — practise' : 'Got it'} <kbd>Enter</kbd></button></div></div>`;
+    <button class="btn" data-go style="margin-top:22px">${guideOf(l) ? 'Let’s do one together' : l.drill ? 'Got it, let’s try' : 'Got it'} <kbd>Enter</kbd></button></div></div>`;
   ui.help.innerHTML = 'Read it once, try the example in your head, then <kbd>Enter</kbd>';
-  const go = () => { const r = S.lessons[l.id] || (S.lessons[l.id] = { runs: 0, best: 0 }); r.seen = dkey(); if (!l.drill) { r.mastered = true; r.best = 1; r.runs++; } save(); closeFocus(); };
+  const go = () => { const r = S.lessons[l.id] || (S.lessons[l.id] = { runs: 0, best: 0 }); r.seen = dkey(); if (!l.drill) { r.mastered = true; r.best = 1; r.runs++; } save(); const g = guideOf(l); g ? runGuided({ title: l.title, gen: g }) : closeFocus(); };
   $('[data-go]', F).onclick = go; fkeys = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
 }
 function showRead(st) {
@@ -673,7 +807,7 @@ const VIEWS = {
     if (!S.name) return VIEWS.welcome();
     const c = C(), fin = finished(), dt = doneToday(), pl = fin ? null : dayPlan(), d = fin ? COURSE_DAYS : pl.day, st = streak();
     const mins = pl ? pl.steps.slice(pl.i).reduce((a, x) => a + (x.min || 3), 0) : 0;
-    const learned = COURSE_ORDER.filter(id => INTRO[id] < (fin ? 99 : d) || (INTRO[id] === d && pl && pl.i > 0)).length;
+    const learned = COURSE_ORDER.filter(seen).length;
     const h1 = fin ? 'Course complete.' : dt ? `Day ${d - 1} done.` : pl.i ? 'Pick up where you left off.' : d > 85 ? `Challenge day ${d - 85} of 5.` : `Day ${d}.`;
     const sub = fin ? 'All 90 days done. Keep sharp with the drills any time.' : dt ? 'Nice. Day ' + d + ' unlocks tomorrow — keep the streak alive.' : `About ${mins} minutes. Press start and just follow along — everything runs in order.`;
     const cells = Array.from({ length: COURSE_DAYS }, (_, i) => { const n = i + 1; return `<i class="${c.log[n] ? 'done' : n === d && !dt && !fin ? 'now' : n > 85 ? 'chal' : ''}" title="Day ${n}"></i>`; }).join('');
@@ -685,7 +819,7 @@ const VIEWS = {
       <div class="card stat"><span class="eyebrow">Learned</span><div class="n">${learned}<span style="font-size:22px;color:var(--mut)">/${LESSONS.length}</span></div><span class="muted">tricks & techniques</span></div>
       <div class="card stat"><span class="eyebrow">Best sprint</span><div class="n">${S.sprints.length ? Math.max(...S.sprints.map(x => x.c)) : '–'}</div><span class="muted">right in 90 s</span></div></div></div>
       ${pl && !dt ? `<div class="section"><h2>${pl.i ? 'Still to do today' : 'Today’s session'}</h2><div class="blocks plan">${pl.steps.map((x, i) => { const tr = x.k === 'read' ? BOOKS[x.b].color : x.id ? L(x.id).track : x.k === 'mem' ? 'mem' : 'math'; return `<div class="block ${tr}${i < pl.i ? ' done' : ''}${i === pl.i ? ' next' : ''}"><div class="ic">${i < pl.i ? '✓' : i + 1}</div><div><h3>${esc(x.t)}</h3><p>${esc(x.s || '')}</p></div><span class="min">~${x.min || 3} min</span></div>`; }).join('')}</div></div>` : ''}
-      <div class="section card"><div class="row" style="margin-bottom:14px"><h2 class="sp">The 90 days</h2><span class="muted" style="font-size:13px">13 weeks · a new trick or technique every 2–3 days · last 5 days are challenges</span></div><div class="course">${cells}</div></div>`;
+      <div class="section card"><div class="row" style="margin-bottom:14px"><h2 class="sp">The 90 days</h2><span class="muted" style="font-size:13px">13 weeks · taught first, then practised · checkpoint every 7th day · last 5 days are challenges</span></div><div class="course">${cells}</div></div>`;
     const s1 = $('[data-start]'); if (s1) { s1.onclick = runSession; VIEWS._enter = runSession; }
     const ex = $('[data-extra]'); if (ex) ex.onclick = runExtra;
   },
@@ -700,8 +834,8 @@ const VIEWS = {
     const r = S.lessons[id], fromToday = q.get('today');
     const ref = b => `<a class="bookref" href="#/read/${b.b}/${b.p}"><div class="spine ${b.b}">${b.b.toUpperCase()}</div><div class="sp"><b>${BOOKS[b.b].title}</b><small class="muted" style="display:block">Pages ${b.p}${b.to > b.p ? '–' + b.to : ''}</small></div><span class="btn ghost sm">Open</span></a>`;
     V.innerHTML = `<div class="${l.track}"><div class="head"><div><a class="eyebrow" href="#/learn">← ${l.track === 'math' ? 'Mental math' : 'Memory'}</a><h1>${esc(l.title)}</h1><p class="lede">${esc(l.tag)}</p></div>
-      <div class="row">${statusChip(id)}${l.drill ? `<button class="btn ${l.track}" data-drill>Start drill <kbd>Enter</kbd></button>` : `<button class="btn ${l.track}" data-read>Got it <kbd>Enter</kbd></button>`}</div></div>
-      <div class="lesson"><div class="card"><div class="eyebrow" style="margin-bottom:16px">How it works</div><ol class="steps">${l.steps.map(s => `<li><span>${esc(s)}</span></li>`).join('')}</ol>${l.flex ? `<div class="flex">${esc(l.flex)}</div>` : ''}</div>
+      <div class="row">${statusChip(id)}${guideOf(l) ? '<button class="btn ghost" data-guide>Walk me through it</button>' : ''}${l.drill ? `<button class="btn ${l.track}" data-drill>Start drill <kbd>Enter</kbd></button>` : `<button class="btn ${l.track}" data-read>Got it <kbd>Enter</kbd></button>`}</div></div>
+      <div class="lesson"><div class="card"><div class="eyebrow" style="margin-bottom:16px">How it works</div><ol class="steps">${l.steps.map(s => `<li><span>${esc(s)}</span></li>`).join('')}</ol>${WHY[id] ? `<div class="why"><b>Why it works</b><p>${esc(WHY[id])}</p></div>` : ''}${l.flex ? `<div class="flex">${esc(l.flex)}</div>` : ''}</div>
       <div class="grid"><div class="example"><div class="eyebrow">Worked example</div><div class="q">${esc(l.example.q)}</div><ol>${l.example.w.map(w => `<li>${esc(w)}</li>`).join('')}</ol><div class="ans">${esc(l.example.a)}</div></div>
       <div class="card"><div class="eyebrow" style="margin-bottom:12px">In the book</div><div class="grid" style="gap:8px">${ref(l.book)}${l.book2 ? ref(l.book2) : ''}</div></div>
       ${r?.runs ? `<div class="card"><div class="eyebrow">Your record</div><p style="margin-top:6px">${r.runs} run${r.runs > 1 ? 's' : ''} · best ${Math.round(r.best * 100)}% · last ${Math.round((r.lastAcc || 0) * 100)}%</p></div>` : ''}</div></div></div>`;
@@ -709,6 +843,7 @@ const VIEWS = {
       if (!l.drill) { S.lessons[id] = Object.assign(S.lessons[id] || { runs: 0, best: 1 }, { runs: (r?.runs || 0) + 1, mastered: true, best: 1, last: dkey() }); if (fromToday) markBlock(fromToday); save(); route(); return; }
       lessonDrill(l, () => { if (fromToday) { markBlock(fromToday); history.replaceState(null, '', '#/today'); } });
     };
+    const gd = $('[data-guide]'); if (gd) gd.onclick = () => runGuided({ title: l.title, gen: guideOf(l) });
     const b = $('[data-drill],[data-read]'); b.onclick = go; VIEWS._enter = go;
   },
   drills() {
@@ -766,6 +901,8 @@ const VIEWS = {
       <div class="card stat"><span class="eyebrow">Lessons</span><div class="n">${LESSONS.filter(l => isDone(l.id)).length}</div><span class="muted">of ${LESSONS.length} mastered</span></div><div class="card stat"><span class="eyebrow">Best sprint</span><div class="n">${sp.length ? Math.max(...S.sprints.map(x => x.c)) : '–'}</div><span class="muted">right in 90s</span></div></div>
       <div class="section grid g2"><div class="card"><h2>90-second sprint</h2><p class="muted">Correct answers per sprint, last ${sp.length || 0}</p>${sp.length ? `<div class="chart">${sp.map(x => `<i style="height:${x.c / mx * 100}%"><span>${x.c}</span></i>`).join('')}</div>` : '<p style="margin-top:20px">Do a warm-up sprint to start the chart.</p>'}</div>
       <div class="card"><h2>Last 16 weeks</h2><p class="muted" style="margin-bottom:14px">Each square is a day. Darker = more blocks done.</p><div class="heat">${days.map(c => `<i class="${c}"></i>`).join('')}</div></div></div>
+      <div class="section grid g2"><div class="card"><h2>Weekly checkpoint</h2><p class="muted" style="margin-bottom:14px">The same level of test every 7th day, so this is your real improvement.</p>${(S.tests || []).length ? `<table class="ptab"><tr><th>Week</th><th>Right</th><th>Speed</th><th>Words</th></tr>${S.tests.map(t => `<tr><td>${t.day / 7}</td><td>${t.acc === undefined ? '–' : Math.round(t.acc * 100) + '%'}</td><td>${t.avg ? (t.avg / 1000).toFixed(1) + 's' : '–'}</td><td>${t.mem === undefined ? '–' : Math.round(t.mem * 12) + '/12'}</td></tr>`).join('')}</table>` : '<p>Your first one is on day 7.</p>'}</div>
+      <div class="card"><h2>Skill by skill</h2><p class="muted" style="margin-bottom:14px">Weakest first. Anything under 70% gets taught again.</p>${Object.keys(S.skill || {}).some(g => LESSONS.some(l => l.drill === g)) ? `<table class="ptab"><tr><th>Trick</th><th>Right</th><th>First</th><th>Now</th></tr>${Object.entries(S.skill).map(([g, k]) => [LESSONS.find(l => l.drill === g && l.track === 'math'), k]).filter(x => x[0]).sort((a, b) => a[1].acc - b[1].acc).map(([l, k]) => `<tr><td>${esc(l.title)}</td><td>${Math.round(k.acc * 100)}%</td><td>${k.first ? (k.first / 1000).toFixed(1) + 's' : '–'}</td><td>${k.ms ? (k.ms / 1000).toFixed(1) + 's' : '–'}</td></tr>`).join('')}</table>` : '<p>Fills in after your next session.</p>'}</div></div>
       <div class="section grid g2"><div class="card"><h2 style="margin-bottom:14px">Memory bests</h2><div class="grid g3">${mb.map(([k, t]) => `<div><span class="eyebrow">${t}</span><div style="font:800 30px var(--disp);color:var(--mem)">${S.mem[k]?.best || '–'}</div><small class="muted">level now ${k === 'palace' ? S.palace.filter(Boolean).length : mlevel(k)}</small></div>`).join('')}</div></div>
       <div class="card"><h2 style="margin-bottom:14px">Lessons</h2><div class="mastery">${LESSONS.map(l => `<span class="${isDone(l.id) ? 'ok' : S.lessons[l.id]?.runs ? 'tried' : ''}">${esc(l.title)}</span>`).join('')}</div></div></div>
       <div class="section card row wrap"><div class="sp"><h3>Backup</h3><p class="muted">Your progress lives in this browser. Save a copy now and then.</p></div><button class="btn ghost sm" data-exp>Export</button><label class="btn ghost sm">Import<input type="file" accept=".json" hidden data-imp></label></div>`;
