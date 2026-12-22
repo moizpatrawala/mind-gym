@@ -222,10 +222,12 @@ function closeFocus(pause) {
 }
 const doneLabel = () => SESSION ? 'Next →' : 'Done';
 function frame(title, sub) {
-  F.innerHTML = `<header><div class="t"><b>${esc(title)}</b>${sub ? ' · ' + esc(sub) : ''}</div><div class="fbar"><i style="width:0"></i></div><div class="clock"></div><button class="x" data-x>Esc · quit</button></header><div class="fstage"></div><div class="fhelp"></div>`;
+  F.innerHTML = `<header><div class="t"><b>${esc(title)}</b>${sub ? ' · ' + esc(sub) : ''}</div><div class="fbar"><i style="width:0"></i></div><div class="clock"></div><button class="x" data-x><span class="kh">Esc · </span>quit</button></header><div class="fstage"></div><div class="ftap" hidden><button></button></div><div class="fhelp"></div>`;
   $('[data-x]', F).onclick = () => closeFocus(true);
-  if (SESSION) $('[data-x]', F).textContent = 'Esc · pause';
-  return { stage: $('.fstage', F), bar: $('.fbar i', F), clock: $('.clock', F), help: $('.fhelp', F) };
+  if (SESSION) $('[data-x]', F).innerHTML = '<span class="kh">Esc · </span>pause';
+  const bar = $('.ftap', F), tb = $('button', bar); keepKeyboard(tb);
+  const tap = (label, fn) => { bar.hidden = !label; tb.textContent = label || ''; tb.onclick = fn || (() => press('Enter')); };
+  return { tap, stage: $('.fstage', F), bar: $('.fbar i', F), clock: $('.clock', F), help: $('.fhelp', F) };
 }
 document.addEventListener('keydown', e => {
   if (!F.hidden) { e.stopImmediatePropagation(); if (e.key === 'Escape') { e.preventDefault(); closeFocus(true); return; } if (fkeys) fkeys(e); return; }
@@ -233,13 +235,69 @@ document.addEventListener('keydown', e => {
   const n = +e.key; if (n >= 1 && n <= 6 && !e.metaKey && !e.ctrlKey) location.hash = '#/' + ['today', 'learn', 'drills', 'memory', 'library', 'progress'][n - 1];
 });
 
+/* ════════════ PHONE ════════════
+   Phones have no Enter or ? key, so every screen gets a tap bar at the bottom. */
+const isTouch = () => matchMedia('(pointer:coarse)').matches || innerWidth <= 700;
+const setTouch = () => document.documentElement.classList.toggle('touch', isTouch());
+setTouch(); addEventListener('resize', setTouch);
+const press = key => { if (fkeys) fkeys({ key, target: document.activeElement || document.body, preventDefault() {}, stopPropagation() {} }); };
+const keepKeyboard = el => el.addEventListener('mousedown', e => e.preventDefault());
+function nextBox(ins) {
+  const i = ins.indexOf(document.activeElement), to = i < 0 ? ins.find(x => !x.value) : ins[i + 1];
+  if (to) to.focus(); else document.activeElement && document.activeElement.blur();
+}
+/* keep the drill above the on-screen keyboard */
+if (window.visualViewport) {
+  const fit = () => { const v = visualViewport, on = document.documentElement.classList.contains('touch') && v.scale < 1.02; F.style.height = on ? v.height + 'px' : ''; F.style.top = on ? v.offsetTop + 'px' : ''; F.style.bottom = on ? 'auto' : ''; };
+  visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', fit); fit();
+}
+/* Phone browsers only show page 1 of a PDF inside a page, so draw the pages ourselves */
+const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+let pdfLib = null;
+const loadPdfLib = () => pdfLib || (pdfLib = new Promise((res, rej) => {
+  const s = document.createElement('script'); s.src = PDFJS + 'pdf.min.js'; s.crossOrigin = 'anonymous';
+  s.integrity = 'sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ==';
+  s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; res(window.pdfjsLib); };
+  s.onerror = () => { pdfLib = null; s.remove(); rej(new Error('offline')); }; document.head.appendChild(s);
+}));
+const phoneReader = () => matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && innerWidth <= 700);
+let openPdf = null;
+async function mountBook(frameEl, file, page, offset, onPage) {
+  if (!phoneReader()) return;
+  const box = document.createElement('div'); box.className = 'pages'; box.innerHTML = '<p class="pmsg">Opening your book…</p>'; frameEl.replaceWith(box);
+  try {
+    const lib = await loadPdfLib();
+    if (!openPdf || openPdf.file !== file) { if (openPdf) openPdf.doc.destroy(); openPdf = { file, doc: await lib.getDocument({ url: file, isEvalSupported: false }).promise }; }
+    const doc = openPdf.doc; if (!box.isConnected) return;
+    const start = Math.min(doc.numPages, Math.max(1, page + offset)), vp = (await doc.getPage(start)).getViewport({ scale: 1 });
+    let zoom = 1; box.innerHTML = '<div class="pz"><button data-z="-1" aria-label="Smaller">A−</button><button data-z="1" aria-label="Bigger">A+</button></div><div class="plist"></div>';
+    const list = $('.plist', box), shells = [];
+    for (let n = 1; n <= doc.numPages; n++) { const d = document.createElement('div'); d.className = 'pg'; d.dataset.n = n; d.style.aspectRatio = `${vp.width}/${vp.height}`; list.appendChild(d); shells.push(d); }
+    const draw = async d => {
+      if (d.dataset.z === String(zoom)) return; const z = d.dataset.z = String(zoom);
+      const p = await doc.getPage(+d.dataset.n), v1 = p.getViewport({ scale: 1 }), v = p.getViewport({ scale: d.clientWidth / v1.width * Math.min(2, devicePixelRatio || 1) });
+      if (d.dataset.z !== z) return; const c = document.createElement('canvas'); c.width = v.width; c.height = v.height;
+      await p.render({ canvasContext: c.getContext('2d'), viewport: v }).promise; if (d.dataset.z === z) { d.style.aspectRatio = `${v1.width}/${v1.height}`; d.replaceChildren(c); }
+    };
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) draw(e.target).catch(() => {}); else if (e.target.dataset.z) { delete e.target.dataset.z; e.target.replaceChildren(); } }), { root: box, rootMargin: '900px 0px' });
+    const current = () => { const y = box.scrollTop + box.clientHeight / 3; return (shells.findLast ? shells.findLast(d => d.offsetTop <= y) : shells.filter(d => d.offsetTop <= y).pop()) || shells[0]; };
+    const go = (d, f) => { box.scrollTop = d.offsetTop + d.offsetHeight * (f || 0); box.scrollLeft = (list.offsetWidth - box.clientWidth) / 2; };
+    go(shells[start - 1]); shells.forEach(d => io.observe(d));
+    let t; box.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => onPage && box.isConnected && onPage(Math.max(1, +current().dataset.n - offset)), 150); });
+    $$('[data-z]', $('.pz', box)).forEach(b => b.onclick = () => {
+      const z = Math.min(2, Math.max(1, zoom + +b.dataset.z * .25)); if (z === zoom) return; const d = current(), f = Math.max(0, (box.scrollTop - d.offsetTop) / d.offsetHeight);
+      zoom = z; list.style.width = z * 100 + '%'; go(d, f); shells.filter(x => x.dataset.z).forEach(x => draw(x).catch(() => {}));
+    });
+  } catch (err) { if (box.isConnected) box.innerHTML = `<p class="pmsg">Couldn’t open the book here. Check your internet, or open it in a new tab.<br><br><a class="btn sm" href="${file}" target="_blank" rel="noopener">Open the PDF</a></p>`; }
+}
+
 /* Question–answer drill (math, Major pegs). opts: {title, gen, count | seconds, accent, onDone} */
 function runQA(opts) {
   openFocus(opts.accent);
   const ui = frame(opts.title, opts.seconds ? `${opts.seconds}s sprint` : `${opts.count} questions`);
   ui.help.innerHTML = 'Type the answer — it moves on by itself when right · <kbd>Enter</kbd> give up / next · <kbd>Esc</kbd> quit';
   const st = { res: [], item: null, t0: Date.now(), q0: 0, wait: false, over: false };
-  ui.stage.innerHTML = `<div class="fq"></div><input class="fin" autocomplete="off" spellcheck="false"><div class="daybtns" hidden></div><div class="ffb tall"></div>${opts.seconds || opts.exam ? '' : '<button class="toggle" data-how>Show me how <kbd>?</kbd></button>'}`;
+  ui.stage.innerHTML = `<div class="fq"></div><input class="fin" autocomplete="off" autocorrect="off" spellcheck="false"><div class="daybtns" hidden></div><div class="ffb tall"></div>${opts.seconds || opts.exam ? '' : '<button class="toggle" data-how>Show me how <kbd>?</kbd></button>'}`;
   const q = $('.fq', ui.stage), inp = $('.fin', ui.stage), fb = $('.ffb', ui.stage), days = $('.daybtns', ui.stage), how = $('[data-how]', ui.stage);
   if (opts.seconds) {
     const end = st.t0 + opts.seconds * 1000;
@@ -254,8 +312,10 @@ function runQA(opts) {
     inp.value = ''; inp.disabled = false; inp.style.display = ''; inp.placeholder = it.kind === 'yn' ? 'y / n' : it.kind === 'dow' ? 'day' : it.kind === 'word' ? 'word' : '';
     inp.inputMode = it.kind === 'yn' || it.kind === 'dow' || it.kind === 'word' ? 'text' : 'decimal';
     days.hidden = it.kind !== 'dow';
+    if (it.kind === 'yn') { days.hidden = false; days.innerHTML = '<button data-d="y">Yes</button><button data-d="n">No</button>'; }
+    ui.tap('Skip');
     if (it.kind === 'dow') days.innerHTML = [1, 2, 3, 4, 5, 6, 0].map(d => `<button data-d="${d}">${DAYS[d].slice(0, 3)}</button>`).join('');
-    fb.innerHTML = it.kind === 'abs' ? 'Two decimal places is plenty. Press <kbd>Enter</kbd> to submit.' : it.kind === 'est' ? 'Estimate — within 5% counts. Press <kbd>Enter</kbd> to submit.' : '';
+    fb.innerHTML = it.kind === 'abs' ? 'Two decimal places is plenty. <span class="kh">Press <kbd>Enter</kbd> to submit.</span>' : it.kind === 'est' ? 'Estimate — within 5% counts. <span class="kh">Press <kbd>Enter</kbd> to submit.</span>' : '';
     if (!opts.seconds) ui.bar.style.width = (st.res.length / opts.count * 100) + '%';
     inp.focus();
   }
@@ -263,7 +323,8 @@ function runQA(opts) {
     const x = howFor(st.item); if (!x || st.wait || st.over || opts.seconds || opts.exam) return;
     st.item.helped = true; how.hidden = true; fb.innerHTML = howHTML(x); inp.focus();
   }
-  if (how) how.onclick = help;
+  if (how) { how.onclick = help; keepKeyboard(how); }
+  keepKeyboard(days);
   function answer(given) {
     const it = st.item, right = check(it, given) === true, ok = right && !it.helped, ms = Date.now() - st.q0, x = howFor(it);
     const hint = it.hint || (x ? x.filter(y => y.q !== undefined).map(y => `${y.q} → ${stepVal(y.a)}`).join(' · ') : '');
@@ -272,10 +333,10 @@ function runQA(opts) {
     if (how) how.hidden = true;
     if (!ok && !opts.seconds && !opts.exam && !it.retry) st.again = it.g;
     if (right) { q.classList.remove('flash-ok'); void q.offsetWidth; q.classList.add('flash-ok'); fb.innerHTML = `<span class="good">✓</span>`; setTimeout(next, it.kind === 'est' || it.kind === 'yn' || it.kind === 'dow' ? 380 : 120); st.wait = 'auto'; }
-    else { st.wait = true; inp.disabled = true; fb.innerHTML = `<span class="bad">${given ? '✗ ' : ''}${esc(shown(it))}</span>${opts.exam ? '' : x && !opts.seconds ? howHTML(x) + `<small>${st.again ? 'Next one is the same type. ' : ''}<kbd>Enter</kbd> to carry on</small>` : hint ? `<small>${esc(hint)}</small>` : ''}`; }
+    else { st.wait = true; inp.disabled = true; days.hidden = true; ui.tap('Next'); fb.innerHTML = `<span class="bad">${given ? '✗ ' : ''}${esc(shown(it))}</span>${opts.exam ? '' : x && !opts.seconds ? howHTML(x) + `<small>${st.again ? 'Next one is the same type. ' : ''}<span class="kh"><kbd>Enter</kbd> to carry on</span></small>` : hint ? `<small>${esc(hint)}</small>` : ''}`; }
   }
   inp.addEventListener('input', () => {
-    if (st.wait || st.over) return; const it = st.item, v = inp.value;
+    if (st.wait || st.over) return; const it = st.item, v = inp.value; ui.tap(v.trim() ? 'Check' : 'Skip');
     if (it.kind === 'yn' && /^[yn]/i.test(v)) return answer(v);
     if (it.kind === 'dow' && (/^[0-7]$/.test(v.trim()) || v.trim().length >= 2)) return answer(v);
     if (it.kind !== 'est' && it.kind !== 'abs' && it.kind !== 'word' && check(it, v) === true) answer(v);
@@ -291,7 +352,7 @@ function runQA(opts) {
     answer(inp.value);
   };
   function finish() {
-    if (st.over) return; st.over = true; clearInterval(F._t);
+    if (st.over) return; st.over = true; clearInterval(F._t); ui.tap('');
     const res = st.res.filter(r => r.given !== undefined), correct = res.filter(r => r.ok).length, total = res.length;
     const acc = total ? correct / total : 0, avg = res.filter(r => r.ok).reduce((a, r) => a + r.ms, 0) / Math.max(1, correct);
     const sum = { correct, total, acc, avg, res };
@@ -325,16 +386,21 @@ function runGuided(o) {
   function draw(msg) {
     wait = false; ui.bar.style.width = (ex / 3 * 100 + (solo ? 0 : si / steps.length * 33)) + '%';
     const x = steps[si], yn = solo ? it.kind === 'yn' : x.a === 'yes' || x.a === 'no';
-    ui.stage.innerHTML = `<div class="guide"><div class="eyebrow">${HEAD[ex]}</div><div class="gq${it.q.length > 14 ? ' long' : ''}">${esc(it.q)}</div>
-      ${solo ? '' : `<ol class="howto done">${steps.slice(0, si).map(y => `<li><span>${esc(y.t)}</span><b>${esc(y.q)} → ${esc(stepVal(y.a))}</b></li>`).join('')}</ol>`}
-      <div class="gnow">${solo ? '<p>Same steps, in your head. What is the answer?</p>' : `${ex === 0 || msg ? `<p>${esc(x.t)}</p>` : ''}<div class="gs">${esc(x.q)}</div>`}
-      <input class="fin" autocomplete="off" spellcheck="false" placeholder="${yn ? 'y / n' : solo && it.kind === 'dow' ? 'day' : ''}"><div class="gfb">${msg || ''}</div></div></div>`;
+    if (!$('.guide', ui.stage)) {
+      ui.stage.innerHTML = `<div class="guide"><div class="gtop"></div><div class="gnow"><div class="gask"></div><input class="fin" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><div class="gfb"></div><button class="toggle only-touch" data-steps>Show me the steps</button></div></div>`;
+      const sb = $('[data-steps]', ui.stage); keepKeyboard(sb); sb.onclick = () => { if (solo && !wait) reveal(); };
+    }
+    $('.gtop', ui.stage).innerHTML = `<div class="eyebrow">${HEAD[ex]}</div><div class="gq${it.q.length > 14 ? ' long' : ''}">${esc(it.q)}</div>
+      ${solo ? '' : `<ol class="howto done">${steps.slice(0, si).map(y => `<li><span>${esc(y.t)}</span><b>${esc(y.q)} → ${esc(stepVal(y.a))}</b></li>`).join('')}</ol>`}`;
+    $('.gask', ui.stage).innerHTML = `${solo ? '<p>Same steps, in your head. What is the answer?</p>' : `${ex === 0 || msg ? `<p>${esc(x.t)}</p>` : ''}<div class="gs">${esc(x.q)}</div>`}`;
+    $('.gfb', ui.stage).innerHTML = msg || ''; $('[data-steps]', ui.stage).hidden = !solo; ui.tap('Check');
     ui.help.innerHTML = solo ? '<kbd>Enter</kbd> check · <kbd>?</kbd> show me the steps' : 'Type the answer to the small step · <kbd>Enter</kbd> check';
-    const inp = $('.fin', ui.stage); inp.focus();
+    const inp = $('.fin', ui.stage); inp.value = ''; inp.placeholder = yn ? 'y / n' : solo && it.kind === 'dow' ? 'day' : '';
+    inp.inputMode = yn || o.gen === 'divis' || (solo && it.kind === 'dow') ? 'text' : 'decimal'; inp.focus();
     inp.oninput = () => { if (wait) return; if (solo ? !it.kind && check(it, inp.value) === true : !x.tol && stepOK(x, inp.value)) right(); };
   }
   function right() {
-    wait = true; const g = $('.gfb', ui.stage); g.innerHTML = '<span class="good">✓</span>'; $('.fin', ui.stage).disabled = true;
+    wait = true; const g = $('.gfb', ui.stage); g.innerHTML = '<span class="good">✓</span>';
     setTimeout(() => { if (F.hidden || !ui.stage.isConnected) return; tries = 0; if (!solo && si < steps.length - 1) { si++; return draw(); } ex++; if (ex >= 3) return end(); load(); }, solo || si === steps.length - 1 ? 650 : 260);
   }
   const reveal = () => { solo = false; si = 0; tries = 0; draw('Let’s take it one step at a time.'); };
@@ -343,11 +409,11 @@ function runGuided(o) {
     if (solo ? check(it, inp.value) === true : stepOK(x, inp.value)) return right();
     if (solo) return reveal();
     if (++tries < 2) { $('.gfb', ui.stage).innerHTML = `<span class="bad">Not quite.</span> ${esc(x.t)} Try again.`; inp.select(); return; }
-    wait = 'shown'; inp.disabled = true; $('.gfb', ui.stage).innerHTML = `It’s <b>${esc(stepVal(x.a))}</b>. Press <kbd>Enter</kbd> to carry on.`;
+    wait = 'shown'; ui.tap('Next'); $('.gfb', ui.stage).innerHTML = `It’s <b>${esc(stepVal(x.a))}</b>. <span class="kh">Press <kbd>Enter</kbd> to carry on.</span>`;
   }
   function end() {
-    ui.bar.style.width = '100%';
-    ui.stage.innerHTML = `<div class="res"><div class="score" style="font-size:72px">You’ve got the method.</div><div class="sub">${SESSION ? 'Now a few on your own. Stuck? Press ? on any question.' : 'Run the drill to lock it in.'}</div><div class="fbtns"><button class="btn" data-done>${doneLabel()} <kbd>Enter</kbd></button></div></div>`;
+    ui.bar.style.width = '100%'; ui.tap('');
+    ui.stage.innerHTML = `<div class="res"><div class="score words" style="font-size:72px">You’ve got the method.</div><div class="sub">${SESSION ? 'Now a few on your own. Stuck? <span class="kh">Press ? on any question.</span><span class="only-touch">Tap “Show me how”.</span>' : 'Run the drill to lock it in.'}</div><div class="fbtns"><button class="btn" data-done>${doneLabel()} <kbd>Enter</kbd></button></div></div>`;
     ui.help.textContent = ''; $('[data-done]', F).onclick = () => o.end ? o.end() : closeFocus();
     fkeys = e => { if (e.key === 'Enter') { e.preventDefault(); $('[data-done]', F)?.click(); } };
   }
@@ -392,9 +458,9 @@ function memResult(k, acc, n, fixedN) {
   }
   save(); return msg;
 }
-function memFrame(o, kind) { openFocus('mem'); const ui = frame(o.title, kind); let t0 = Date.now(); F._t = setInterval(() => ui.clock.textContent = Math.floor((Date.now() - t0) / 1000) + 's', 250); ui.reset = () => t0 = Date.now(); return ui; }
+function memFrame(o, kind) { openFocus('mem'); const ui = frame(o.title, kind); let t0 = Date.now(); F._t = setInterval(() => ui.clock.textContent = Math.floor((Date.now() - t0) / 1000) + 's', 250); ui.reset = () => { t0 = Date.now(); ui.tap(''); ui.stage.scrollTop = 0; }; return ui; }
 function memFinish(ui, o, k, acc, n, detail, fixedN) {
-  clearInterval(F._t);
+  clearInterval(F._t); ui.tap('');
   const msg = memResult(k, acc, n, fixedN); const extra = o.onDone ? o.onDone({ acc }) : '';
   ui.bar.style.width = '100%';
   const box = document.createElement('div'); box.className = 'res';
@@ -418,19 +484,19 @@ function listDrill(o, k, n, loci) {
   const idea = i => loci ? spotIdea(words[i], loci[i]) : i ? linkIdea(words[i - 1], words[i]) : 'Start here. See it huge, right in front of you.';
   const cell = (w, i) => `<div class="wcell loc"><small>${i + 1}${loci ? ' · ' + esc(loci[i]) : ''}</small><b>${w}</b>${on ? `<em class="idea">${esc(idea(i))}</em>` : ''}</div>`;
   const paint = () => {
-  ui.stage.innerHTML = `<div class="stagehead"><h2>Memorise these ${n} ${loci ? 'items in your palace' : 'words, in order'}</h2><p>${loci ? 'Put each one at its spot. Make it big, strange and doing something.' : 'Link each word to the next with one crazy picture. Close your eyes and watch each one for two seconds.'} Press <kbd>Enter</kbd> when ready.</p>${o.test ? '' : ideaBtn(on)}</div>
+  ui.stage.innerHTML = `<div class="stagehead"><h2>Memorise these ${n} ${loci ? 'items in your palace' : 'words, in order'}</h2><p>${loci ? 'Put each one at its spot. Make it big, strange and doing something.' : 'Link each word to the next with one crazy picture. Close your eyes and watch each one for two seconds.'} <span class="kh">Press <kbd>Enter</kbd> when ready.</span></p>${o.test ? '' : ideaBtn(on)}</div>
     <div class="study vocab">${words.map(cell).join('')}</div>`; const b = $('[data-idea]', ui.stage); if (b) b.onclick = () => { on = !on; paint(); }; };
   paint();
-  ui.help.innerHTML = '<kbd>Enter</kbd> I’m ready · <kbd>Esc</kbd> quit';
+  ui.help.innerHTML = '<kbd>Enter</kbd> I’m ready · <kbd>Esc</kbd> quit'; ui.tap('I’m ready');
   fkeys = e => { if (e.key.toLowerCase() === 'c' && !o.test) { on = !on; paint(); } if (e.key === 'Enter') { e.preventDefault(); recall(); } };
   function recall() {
     ui.reset();
-    ui.stage.innerHTML = `<div class="stagehead"><h2>Now recall them</h2><p>${loci ? 'Walk your route. What is at each spot?' : 'In order. Let each picture pull up the next one. Leave blanks if stuck.'} <kbd>Enter</kbd> jumps to the next box.</p></div>
-      <div class="recall">${words.map((w, i) => `<label class="rcell">${loci ? `<small>${esc(loci[i])}</small>` : ''}<span>${i + 1}</span><input data-i="${i}" autocomplete="off" spellcheck="false"></label>`).join('')}</div>
+    ui.stage.innerHTML = `<div class="stagehead"><h2>Now recall them</h2><p>${loci ? 'Walk your route. What is at each spot?' : 'In order. Let each picture pull up the next one. Leave blanks if stuck.'} <span class="kh"><kbd>Enter</kbd> jumps to the next box.</span></p></div>
+      <div class="recall">${words.map((w, i) => `<label class="rcell">${loci ? `<small>${esc(loci[i])}</small>` : ''}<span>${i + 1}</span><input data-i="${i}" autocomplete="off" autocorrect="off" spellcheck="false"></label>`).join('')}</div>
       <div class="fbtns" style="margin-top:22px"><button class="btn" data-check>Check answers</button></div>`;
     ui.help.innerHTML = '<kbd>Enter</kbd> next box · on the last box, checks';
     const ins = $$('input', ui.stage); ins[0].focus();
-    fkeys = e => { if (e.key !== 'Enter') return; e.preventDefault(); const i = ins.indexOf(document.activeElement); if (i >= 0 && i < ins.length - 1) ins[i + 1].focus(); else grade(); };
+    fkeys = e => { if (e.key !== 'Enter') return; e.preventDefault(); const i = ins.indexOf(document.activeElement); if (i >= 0 && i < ins.length - 1) ins[i + 1].focus(); else grade(); }; ui.tap('Next box', () => nextBox(ins));
     $('[data-check]', ui.stage).onclick = grade;
     function grade() {
       let right = 0; const missed = [];
@@ -454,17 +520,17 @@ const MEM = {
     const n = o.n || mlevel('numbers'); const digits = Array.from({ length: n }, () => R(0, 9)).join('');
     const ui = memFrame(o, `${n} digits`); let pegs = coach('numbers', o); const prs = digits.match(/.{2}/g) || [];
     const story = () => `<div class="fixes"><div class="eyebrow">A story for these pairs</div>${prs.map((p, i) => `<p><b>${p}</b> ${i ? esc(linkIdea(PEGS[+prs[i - 1]], PEGS[+p])) : `Start with ${esc(aThing(PEGS[+p]))}, huge, right in front of you.`}</p>`).join('')}</div>`;
-    const draw = () => `<div class="stagehead"><h2>Memorise ${n} digits</h2><p>Split into pairs, turn each pair into its peg word, chain or place them. <kbd>Enter</kbd> when ready.</p><button class="toggle" data-peg>${pegs ? 'Hide' : 'Show'} pegs <kbd>P</kbd></button></div>
+    const draw = () => `<div class="stagehead"><h2>Memorise ${n} digits</h2><p>Split into pairs, turn each pair into its peg word, chain or place them. <span class="kh"><kbd>Enter</kbd> when ready.</span></p><button class="toggle" data-peg>${pegs ? 'Hide' : 'Show'} pegs <kbd>P</kbd></button></div>
       <div class="digits">${digits.match(/.{1,2}/g).map(p => `<div><b>${p}</b><small>${pegs && p.length === 2 ? PEGS[+p] : ''}</small></div>`).join('')}</div>${pegs ? story() : ''}`;
     const paint = () => { ui.stage.innerHTML = draw(); $('[data-peg]', ui.stage).onclick = () => { pegs = !pegs; paint(); }; };
     paint();
-    ui.help.innerHTML = '<kbd>Enter</kbd> I’m ready · <kbd>P</kbd> peg hints';
+    ui.help.innerHTML = '<kbd>Enter</kbd> I’m ready · <kbd>P</kbd> peg hints'; ui.tap('I’m ready');
     fkeys = e => { if (e.key.toLowerCase() === 'p') { pegs = !pegs; paint(); } if (e.key === 'Enter') { e.preventDefault(); recall(); } };
     function recall() {
       ui.reset();
-      ui.stage.innerHTML = `<div class="stagehead"><h2>Type the ${n} digits</h2><p>Decode your images back into numbers.</p></div><input class="fin" style="width:min(900px,95%);font-size:40px;letter-spacing:.12em" inputmode="numeric" autocomplete="off"><div class="ffb"></div>`;
+      ui.stage.innerHTML = `<div class="stagehead"><h2>Type the ${n} digits</h2><p>Decode your images back into numbers.</p></div><input class="fin" style="width:min(900px,95%);font-size:40px;letter-spacing:.12em" inputmode="numeric" autocomplete="off" autocorrect="off"><div class="ffb"></div>`;
       const inp = $('.fin', ui.stage); inp.focus();
-      fkeys = e => { if (e.key === 'Enter') { e.preventDefault(); grade(); } };
+      fkeys = e => { if (e.key === 'Enter') { e.preventDefault(); grade(); } }; ui.tap('Check');
       function grade() {
         const g = inp.value.replace(/\D/g, ''); let right = 0;
         const view = digits.split('').map((d, i) => { const ok = g[i] === d; if (ok) right++; return `<span style="color:${ok ? '#3ddc84' : '#ff6b6b'}">${d}</span>`; }).join('');
@@ -479,18 +545,18 @@ const MEM = {
     const jobs = shuffle(JOBS), used = new Set();
     const people = names.map((nm, i) => { let av, t = 0; do { av = avatar(Math.floor(Math.random() * 1e9)); } while (used.has(av.feature) && ++t < 30); used.add(av.feature); return Object.assign({ name: nm, job: jobs[i % jobs.length] }, av); });
     const ui = memFrame(o, `${n} people`); let on = coach('names', o);
-    const paint = () => { ui.stage.innerHTML = `<div class="stagehead"><h2>Meet ${n} people</h2><p>Turn each name into an image and glue it to the feature in blue. Say the name out loud once. <kbd>Enter</kbd> when ready.</p>${ideaBtn(on)}</div>
+    const paint = () => { ui.stage.innerHTML = `<div class="stagehead"><h2>Meet ${n} people</h2><p>Turn each name into an image and glue it to the feature in blue. Say the name out loud once. <span class="kh"><kbd>Enter</kbd> when ready.</span></p>${ideaBtn(on)}</div>
       <div class="people">${people.map(p => `<div class="person">${p.svg}<b>${p.name}</b><small>${p.job}</small><div class="feat">${p.feature}</div>${on && NAME_IMG[p.name] ? `<em class="idea">Picture ${esc(NAME_IMG[p.name])}, stuck to the ${esc(p.feature)}.</em>` : ''}</div>`).join('')}</div>`; $('[data-idea]', ui.stage).onclick = () => { on = !on; paint(); }; };
     paint();
-    ui.help.innerHTML = '<kbd>Enter</kbd> I’m ready';
+    ui.help.innerHTML = '<kbd>Enter</kbd> I’m ready'; ui.tap('I’m ready');
     fkeys = e => { if (e.key.toLowerCase() === 'c') { on = !on; paint(); } if (e.key === 'Enter') { e.preventDefault(); recall(); } };
     function recall() {
       ui.reset(); const order = shuffle(people.map((p, i) => i));
-      ui.stage.innerHTML = `<div class="stagehead"><h2>Who’s who?</h2><p>Shuffled. Type each first name. <kbd>Enter</kbd> moves on.</p></div>
-        <div class="people">${order.map(i => `<div class="person" data-i="${i}">${people[i].svg}<input autocomplete="off" spellcheck="false" placeholder="name"></div>`).join('')}</div>
+      ui.stage.innerHTML = `<div class="stagehead"><h2>Who’s who?</h2><p>Shuffled. Type each first name. <span class="kh"><kbd>Enter</kbd> moves on.</span></p></div>
+        <div class="people">${order.map(i => `<div class="person" data-i="${i}">${people[i].svg}<input autocomplete="off" autocorrect="off" spellcheck="false" placeholder="name"></div>`).join('')}</div>
         <div class="fbtns" style="margin-top:22px"><button class="btn" data-check>Check</button></div>`;
       const ins = $$('input', ui.stage); ins[0].focus();
-      fkeys = e => { if (e.key !== 'Enter') return; e.preventDefault(); const i = ins.indexOf(document.activeElement); if (i >= 0 && i < ins.length - 1) ins[i + 1].focus(); else grade(); };
+      fkeys = e => { if (e.key !== 'Enter') return; e.preventDefault(); const i = ins.indexOf(document.activeElement); if (i >= 0 && i < ins.length - 1) ins[i + 1].focus(); else grade(); }; ui.tap('Next box', () => nextBox(ins));
       $('[data-check]', ui.stage).onclick = grade;
       function grade() {
         let right = 0;
@@ -516,17 +582,17 @@ const MEM = {
     const seq = shuffle(deck).slice(0, n); let words = coach('cards', o);
     const ui = memFrame(o, `${n} cards`);
     const face = c => `<div class="pcard${c.red ? ' red' : ''}"><span>${c.r}</span><span class="s">${c.sy}</span><span class="r2">${c.r}</span>${words ? `<small>${c.w}</small>` : ''}</div>`;
-    const paint = () => { ui.stage.innerHTML = `<div class="stagehead"><h2>Memorise ${n} cards, in order</h2><p>Each card → its word → an image at a palace spot. <kbd>Enter</kbd> when ready.</p><button class="toggle" data-w>${words ? 'Hide' : 'Show'} card words <kbd>W</kbd></button></div><div class="cards" style="row-gap:34px">${seq.map(face).join('')}</div>`; $('[data-w]', ui.stage).onclick = () => { words = !words; paint(); }; };
-    paint(); ui.help.innerHTML = '<kbd>Enter</kbd> I’m ready · <kbd>W</kbd> word hints';
+    const paint = () => { ui.stage.innerHTML = `<div class="stagehead"><h2>Memorise ${n} cards, in order</h2><p>Each card → its word → an image at a palace spot. <span class="kh"><kbd>Enter</kbd> when ready.</span></p><button class="toggle" data-w>${words ? 'Hide' : 'Show'} card words <kbd>W</kbd></button></div><div class="cards" style="row-gap:34px">${seq.map(face).join('')}</div>`; $('[data-w]', ui.stage).onclick = () => { words = !words; paint(); }; };
+    paint(); ui.help.innerHTML = '<kbd>Enter</kbd> I’m ready · <kbd>W</kbd> word hints'; ui.tap('I’m ready');
     fkeys = e => { if (e.key.toLowerCase() === 'w') { words = !words; paint(); } if (e.key === 'Enter') { e.preventDefault(); recall(); } };
     function recall() {
       ui.reset(); const picked = [];
-      ui.stage.innerHTML = `<div class="stagehead"><h2>Rebuild the order</h2><p>Click the cards in sequence. <kbd>Backspace</kbd> undoes.</p></div><div class="seq"></div>
+      ui.stage.innerHTML = `<div class="stagehead"><h2>Rebuild the order</h2><p>Pick the cards in sequence. <span class="kh"><kbd>Backspace</kbd> undoes.</span></p></div><div class="seq"></div>
         <div class="picker">${deck.map(c => `<button class="${c.red ? 'red' : ''}" data-id="${c.id}">${c.r}${c.sy}</button>`).join('')}</div>`;
       const sq = $('.seq', ui.stage);
       const draw = () => { sq.innerHTML = picked.map(c => `<span class="${c.red ? 'red' : ''}">${c.r}${c.sy}</span>`).join('') || '<span style="opacity:.3">…</span>'; $$('.picker button', ui.stage).forEach(b => b.disabled = picked.some(p => p.id === b.dataset.id)); if (picked.length === n) grade(); };
       $('.picker', ui.stage).onclick = e => { const b = e.target.closest('[data-id]'); if (b && picked.length < n) { picked.push(deck.find(c => c.id === b.dataset.id)); draw(); } };
-      fkeys = e => { if (e.key === 'Backspace') { picked.pop(); draw(); } };
+      fkeys = e => { if (e.key === 'Backspace') { picked.pop(); draw(); } }; ui.tap('Undo last card', () => press('Backspace'));
       draw();
       function grade() {
         let right = 0; sq.innerHTML = picked.map((c, i) => { const ok = c.id === seq[i].id; if (ok) right++; return `<span class="${c.red ? 'red' : ''} ${ok ? 'ok' : 'bad'}">${c.r}${c.sy}</span>`; }).join('');
@@ -544,9 +610,9 @@ Object.assign(MEM, {
     const due = shuffle(VOCAB.filter(([w]) => V[w] && V[w].due <= day)), fresh = shuffle(VOCAB.filter(([w]) => !V[w]));
     const set = [...due, ...fresh, ...shuffle(VOCAB)].filter((x, i, a) => a.indexOf(x) === i).slice(0, n);
     const ui = memFrame(o, `${n} words`);
-    ui.stage.innerHTML = `<div class="stagehead"><h2>${n} words to own</h2><p>Each has a sound-alike picture. See it for a few seconds, or make up a better one. <kbd>Enter</kbd> when ready.</p></div>
+    ui.stage.innerHTML = `<div class="stagehead"><h2>${n} words to own</h2><p>Each has a sound-alike picture. See it for a few seconds, or make up a better one. <span class="kh"><kbd>Enter</kbd> when ready.</span></p></div>
       <div class="study vocab">${set.map(([w, d]) => `<div class="wcell loc"><b>${w}</b><small>${d}</small>${VOCAB_IMG[w] ? `<em class="idea">${esc(VOCAB_IMG[w])}</em>` : ''}${V[w] ? '<span class="rev">review</span>' : ''}</div>`).join('')}</div>`;
-    ui.help.innerHTML = '<kbd>Enter</kbd> I’m ready';
+    ui.help.innerHTML = '<kbd>Enter</kbd> I’m ready'; ui.tap('I’m ready');
     fkeys = e => { if (e.key === 'Enter') { e.preventDefault(); quiz(); } };
     let i = 0, right = 0; const order = shuffle(set);
     function quiz() {
@@ -574,15 +640,15 @@ Object.assign(MEM, {
     o = Object.assign({ title: 'Dates' }, o);
     const n = o.n || mlevel('dates'), set = shuffle(EVENTS).slice(0, n);
     const ui = memFrame(o, `${n} dates`);
-    ui.stage.innerHTML = `<div class="stagehead"><h2>Lock in ${n} dates</h2><p>Last two digits → peg word → glue it to the event. <kbd>Enter</kbd> when ready.</p></div>
+    ui.stage.innerHTML = `<div class="stagehead"><h2>Lock in ${n} dates</h2><p>Last two digits → peg word → glue it to the event. <span class="kh"><kbd>Enter</kbd> when ready.</span></p></div>
       <div class="study vocab">${set.map(([e, y]) => `<div class="wcell loc"><small>${e}</small><b>${y}</b><span class="rev">${pad2(y % 100)} = ${PEGS[y % 100]}</span><em class="idea">Put ${esc(aThing(PEGS[y % 100]))}, giant, in the middle of that scene.</em></div>`).join('')}</div>`;
-    ui.help.innerHTML = '<kbd>Enter</kbd> I’m ready';
+    ui.help.innerHTML = '<kbd>Enter</kbd> I’m ready'; ui.tap('I’m ready');
     fkeys = e => { if (e.key === 'Enter') { e.preventDefault(); recall(); } };
     function recall() {
       ui.reset(); const ord = shuffle(set);
-      ui.stage.innerHTML = `<div class="stagehead"><h2>When did it happen?</h2><p>Type the year. <kbd>Enter</kbd> moves on.</p></div><div class="recall">${ord.map(([e]) => `<label class="rcell"><small>${e}</small><span>›</span><input inputmode="numeric" autocomplete="off"></label>`).join('')}</div><div class="fbtns" style="margin-top:22px"><button class="btn" data-check>Check</button></div>`;
+      ui.stage.innerHTML = `<div class="stagehead"><h2>When did it happen?</h2><p>Type the year. <span class="kh"><kbd>Enter</kbd> moves on.</span></p></div><div class="recall">${ord.map(([e]) => `<label class="rcell"><small>${e}</small><span>›</span><input inputmode="numeric" autocomplete="off" autocorrect="off"></label>`).join('')}</div><div class="fbtns" style="margin-top:22px"><button class="btn" data-check>Check</button></div>`;
       const ins = $$('input', ui.stage); ins[0].focus();
-      fkeys = e => { if (e.key !== 'Enter') return; e.preventDefault(); const i = ins.indexOf(document.activeElement); if (i >= 0 && i < ins.length - 1) ins[i + 1].focus(); else grade(); };
+      fkeys = e => { if (e.key !== 'Enter') return; e.preventDefault(); const i = ins.indexOf(document.activeElement); if (i >= 0 && i < ins.length - 1) ins[i + 1].focus(); else grade(); }; ui.tap('Next box', () => nextBox(ins));
       $('[data-check]', ui.stage).onclick = grade;
       function grade() {
         let right = 0; ins.forEach((inp, i) => { const ok = +inp.value.trim() === ord[i][1]; if (ok) right++; inp.disabled = true; inp.parentElement.classList.add(ok ? 'ok' : 'bad'); if (!ok) inp.parentElement.insertAdjacentHTML('beforeend', `<em>${ord[i][1]}</em>`); });
@@ -595,15 +661,15 @@ Object.assign(MEM, {
     o = Object.assign({ title: 'Pi' }, o);
     const n = Math.min(50, o.n || mlevel('pi')), digits = PI.slice(0, n); let pegs = coach('pi', o);
     const ui = memFrame(o, `${n} decimals`);
-    const paint = () => { ui.stage.innerHTML = `<div class="stagehead"><h2>π = 3.${n} decimals</h2><p>Pairs → pegs → palace. Anything you already know comes first. <kbd>Enter</kbd> when ready.</p><button class="toggle" data-peg>${pegs ? 'Hide' : 'Show'} pegs <kbd>P</kbd></button></div>
+    const paint = () => { ui.stage.innerHTML = `<div class="stagehead"><h2>π = 3.${n} decimals</h2><p>Pairs → pegs → palace. Anything you already know comes first. <span class="kh"><kbd>Enter</kbd> when ready.</span></p><button class="toggle" data-peg>${pegs ? 'Hide' : 'Show'} pegs <kbd>P</kbd></button></div>
       <div class="digits"><div><b>3.</b><small></small></div>${digits.match(/.{1,2}/g).map(p => `<div><b>${p}</b><small>${pegs && p.length === 2 ? PEGS[+p] : ''}</small></div>`).join('')}</div>`; $('[data-peg]', ui.stage).onclick = () => { pegs = !pegs; paint(); }; };
-    paint(); ui.help.innerHTML = '<kbd>Enter</kbd> I’m ready · <kbd>P</kbd> peg hints';
+    paint(); ui.help.innerHTML = '<kbd>Enter</kbd> I’m ready · <kbd>P</kbd> peg hints'; ui.tap('I’m ready');
     fkeys = e => { if (e.key.toLowerCase() === 'p') { pegs = !pegs; paint(); } if (e.key === 'Enter') { e.preventDefault(); recall(); } };
     function recall() {
       ui.reset();
-      ui.stage.innerHTML = `<div class="stagehead"><h2>Type the decimals after 3.</h2></div><input class="fin" style="width:min(900px,95%);font-size:36px;letter-spacing:.1em" inputmode="numeric" autocomplete="off"><div class="ffb"></div>`;
+      ui.stage.innerHTML = `<div class="stagehead"><h2>Type the decimals after 3.</h2></div><input class="fin" style="width:min(900px,95%);font-size:36px;letter-spacing:.1em" inputmode="numeric" autocomplete="off" autocorrect="off"><div class="ffb"></div>`;
       const inp = $('.fin', ui.stage); inp.focus();
-      fkeys = e => { if (e.key === 'Enter') { e.preventDefault(); grade(); } };
+      fkeys = e => { if (e.key === 'Enter') { e.preventDefault(); grade(); } }; ui.tap('Check');
       function grade() {
         const g = inp.value.replace(/\D/g, ''); let k = 0; while (k < n && g[k] === digits[k]) k++;
         inp.remove(); $('.ffb', ui.stage).innerHTML = `<div style="font:800 34px var(--mono);letter-spacing:.08em;word-break:break-all">3.<span style="color:#3ddc84">${digits.slice(0, k)}</span><span style="color:#ff6b6b">${digits.slice(k)}</span></div><small>${k} correct in a row</small>`;
@@ -767,7 +833,7 @@ function showRead(st) {
   if (!bookURL[st.b]) {
     openFocus(b.color); const ui = frame(b.title, 'add your copy'); clearInterval(F._t);
     ui.stage.innerHTML = `<div class="res"><div class="eyebrow" style="color:#9b978d">Today’s reading</div><h2 style="color:#fff;font-size:34px;margin:12px 0 8px">${esc(b.title)}</h2><div class="sub">${esc(chapterOf(st.b, st.p))} · pages ${st.p}–${st.to}</div><div class="note">Add your PDF of the book to read it here. It stays on this device only.</div><div class="fbtns">${bookPicker(st.b, 'Add your PDF')}</div></div>`;
-    ui.help.textContent = 'Reading is part of every day — add the book to carry on.';
+    ui.help.classList.add('keep'); ui.help.textContent = 'Reading is part of every day — add the book to carry on.';
     $$('[data-addbook]', F).forEach(i => i.onchange = async () => { await addBook(st.b, i.files[0]); if (bookURL[st.b]) showRead(st); });
     return;
   }
@@ -775,6 +841,7 @@ function showRead(st) {
   ui.stage.classList.add('readmode');
   ui.stage.innerHTML = `<iframe src="${pdfSrc(st.b, st.p)}" title="${esc(b.title)}"></iframe>`;
   ui.help.innerHTML = `Read <b>${esc(chapterOf(st.b, st.p))}</b>, pages ${st.p}–${st.to} (about ${st.to - st.p + 1} pages) <button class="btn sm" data-go style="margin-left:14px">Done reading →</button>`;
+  ui.help.classList.add('keep'); mountBook($('iframe', ui.stage), bookURL[st.b], st.p, offsetOf(st.b));
   const t0 = Date.now(); F._t = setInterval(() => ui.clock.textContent = Math.floor((Date.now() - t0) / 60000) + 'm', 1000); ui.clock.textContent = '0m';
   const go = () => { S.books[st.b].page = st.to; save(); closeFocus(); };
   $('[data-go]', F).onclick = go; fkeys = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
@@ -813,7 +880,7 @@ const VIEWS = {
     const cells = Array.from({ length: COURSE_DAYS }, (_, i) => { const n = i + 1; return `<i class="${c.log[n] ? 'done' : n === d && !dt && !fin ? 'now' : n > 85 ? 'chal' : ''}" title="Day ${n}"></i>`; }).join('');
     V.innerHTML = `<div class="today-top"><div class="hero"><div class="orb"></div><div class="orb2"></div>
       <div class="eyebrow">${esc(S.name)} · ${fin ? 'Mind Gym' : `week ${weekOf(d)} of 13 · day ${d} of ${COURSE_DAYS}`}</div><h1>${h1}</h1><p>${sub}</p>
-      <div class="go">${!fin && !dt ? `<button class="bigbtn" data-start>${pl.i ? 'Resume' : 'Start'} <span>▶</span></button><span class="muted2">or press <kbd>Enter</kbd></span>` : `<button class="btn" data-extra style="background:#f4f1ea;color:#111">Bonus practice</button>`}</div></div>
+      <div class="go">${!fin && !dt ? `<button class="bigbtn" data-start>${pl.i ? 'Resume' : 'Start'} <span>▶</span></button><span class="muted2"><span class="kh">or press <kbd>Enter</kbd></span></span>` : `<button class="btn" data-extra style="background:#f4f1ea;color:#111">Bonus practice</button>`}</div></div>
       <div class="stats2"><div class="card stat"><span class="eyebrow">Streak</span><div class="n">${st}</div><span class="muted">${st === 1 ? 'day' : 'days'} in a row</span></div>
       <div class="card stat"><span class="eyebrow">Course</span><div class="n">${Math.round(Object.keys(c.log).length / COURSE_DAYS * 100)}<span style="font-size:22px;color:var(--mut)">%</span></div><span class="muted">${Object.keys(c.log).length} of ${COURSE_DAYS} days</span></div>
       <div class="card stat"><span class="eyebrow">Learned</span><div class="n">${learned}<span style="font-size:22px;color:var(--mut)">/${LESSONS.length}</span></div><span class="muted">tricks & techniques</span></div>
@@ -886,6 +953,7 @@ const VIEWS = {
       ${q.get('today') ? `<button class="btn ${b.color === 'math' ? 'math' : 'mem'} sm" data-did>Done reading ✓</button>` : ''}</header>
       <iframe src="${pdfSrc(bid, page)}" title="${esc(b.title)}"></iframe></div>`;
     S.books[bid].page = page; save();
+    mountBook($('iframe', V), bookURL[bid], page, offsetOf(bid), p => { const bm = $('[data-bm]'); if (bm) bm.value = p; });
     $('[data-ch]').onchange = e => location.hash = `#/read/${bid}/${e.target.value}${q.get('today') ? '?today=1' : ''}`;
     $('[data-save]').onclick = () => { S.books[bid].page = +$('[data-bm]').value || page; save(); $('[data-save]').textContent = 'Saved ✓'; };
     const did = $('[data-did]'); if (did) did.onclick = () => { S.books[bid].page = +$('[data-bm]').value || page; markBlock('read'); location.hash = '#/today'; };
