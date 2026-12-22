@@ -4,8 +4,9 @@
 const BOOKS = {
   smm: {
     id: 'smm', title: 'Secrets of Mental Math', author: 'Arthur Benjamin & Michael Shermer',
-    file: 'books/secrets-of-mental-math.pdf', pages: 305, color: 'math',
+    pages: 305, color: 'math',
     chapters: [
+      { n: 'F', t: 'Forewords and introduction', p: 13 },
       { n: '0', t: 'Quick Tricks', p: 27 },
       { n: '1', t: 'Mental Addition and Subtraction', p: 37 },
       { n: '2', t: 'Basic Multiplication', p: 55 },
@@ -17,12 +18,14 @@ const BOOKS = {
       { n: '8', t: 'Advanced Multiplication', p: 189 },
       { n: '9', t: 'Mathematical Magic', p: 225 },
       { n: 'E', t: 'Epilogue', p: 248 },
+      { n: 'A', t: 'Answers to the exercises', p: 259 },
     ],
   },
   mwe: {
     id: 'mwe', title: 'Moonwalking with Einstein', author: 'Joshua Foer',
-    file: 'books/moonwalking-with-einstein.pdf', pages: 269, color: 'mem',
+    pages: 269, color: 'mem',
     chapters: [
+      { n: 'P', t: 'Prologue', p: 9 },
       { n: '1', t: 'The Smartest Man Is Hard to Find', p: 10 },
       { n: '2', t: 'The Man Who Remembered Too Much', p: 24 },
       { n: '3', t: 'The Expert Expert', p: 46 },
@@ -175,12 +178,12 @@ const LESSONS = [
   {
     id: 'mest', track: 'math', title: 'Guesstimation', tag: 'Close enough, fast',
     steps: [
-      'Round to one or two significant figures and multiply those.',
-      'Round one number up and the other down to cancel the error.',
-      'Keep track of zeros separately: 4,200 × 31 ≈ 42 × 3 = 126, then add three zeros → 130,000.',
-      'Within 5% counts as correct here.',
+      'Round both: the big number to two figures, the small one to one figure. 687 × 42 → 690 × 40.',
+      'Multiply without the zeros, then put them back: 69 × 4 = 276 → 27,600.',
+      'Now fix it. You dropped 2 from the 42, so add back 2 × 690, about 1,400 → 29,000.',
+      'Within 5% counts as correct here. The fix is what gets you there.',
     ],
-    example: { q: '≈ 687 × 42', w: ['700 × 40 = 28,000', 'One went up, one went down — good'], a: '≈ 28,854' },
+    example: { q: '≈ 687 × 42', w: ['690 × 40 = 27,600', '42 is 2 more than 40: add 2 × 690 ≈ 1,400'], a: '≈ 29,000 (exact: 28,854)' },
     drill: 'est', book: { b: 'smm', p: 134, to: 156 },
   },
   {
@@ -238,7 +241,7 @@ const LESSONS = [
       'Mark 10 spots along the route (door, shoe rack, sofa, TV…). These are your loci.',
       'To memorise a list, put one vivid image at each spot and make it interact with the spot.',
       'To recall, walk the route in your head and “see” what is at each spot.',
-      'Set up your own palace in the Memory tab — the app will use it in drills.',
+      'Next you type in ten spots from your own home. Every palace drill uses them.',
     ],
     example: { q: 'Palace: door, sofa, fridge', w: ['A giant banana is wedged in the door', 'A goat is sleeping on your sofa', 'Your fridge is full of glitter'], a: 'banana, goat, glitter' },
     drill: 'palace', book: { b: 'mwe', p: 77, to: 90 },
@@ -260,7 +263,7 @@ const LESSONS = [
       'Each digit is a consonant sound: 0 s/z · 1 t/d · 2 n · 3 m · 4 r · 5 l · 6 j/sh/ch · 7 k/g · 8 f/v · 9 p/b.',
       'Hooks: 1 has one down-stroke (t), n has 2 legs, m has 3, R is the last sound of “four”, L is Roman 50, 7 looks like a k, 8 looks like a looped f, 9 flipped is p.',
       'Vowels and w, h, y are free fillers. 32 = M-N → MOON. 86 = F-SH → FISH.',
-      'Learn the 100 peg words (00–99) in the Memory tab until they are instant.',
+      'Next you practise the ten sounds. After that you learn the 100 peg words (00–99) ten at a time, and the ones you miss come back sooner.',
     ],
     example: { q: '41 · 27 · 95', w: ['41 = R-T → RAT', '27 = N-K → NECK', '95 = B-L → BELL'], a: 'a rat with a bell round its neck' },
     drill: 'major', book: { b: 'mwe', p: 135, to: 136 }, book2: { b: 'smm', p: 177, to: 188 },
@@ -277,14 +280,15 @@ const LESSONS = [
     drill: 'numbers', book: { b: 'mwe', p: 135, to: 137 }, book2: { b: 'smm', p: 184, to: 188 },
   },
   {
-    id: 'r7', track: 'mem', title: 'Cards and PAO', tag: 'The deck-of-cards party trick',
+    id: 'r7', track: 'mem', title: 'A picture for every card', tag: 'The deck-of-cards party trick',
     steps: [
-      'Champions give every card a Person, an Action and an Object (PAO). King of hearts might be a famous dancer moonwalking.',
-      'Three cards in a row become one image: person from card 1, action from card 2, object from card 3.',
-      'Simpler start (used here): each card becomes a word using the Major System — suit gives the first sound (Spades S, Hearts H, Diamonds D, Clubs C) and value gives the second. 5♥ = H-L → HILL, 7♣ = C-K → COOK.',
-      'Place each card image in your palace. Start with 6 cards; a full deck is the long-term goal.',
+      'Every card gets one fixed picture. The suit gives the first letter: Spades S, Hearts H, Diamonds D, Clubs C.',
+      'The value gives the second sound, using the number sounds you know. 5♥ = H-L → HILL, 7♣ = C-K → COOK. Ten counts as 0.',
+      'Jacks, queens and kings are people starting with the suit letter: K♥ HULK, Q♣ CLEOPATRA, J♦ DWARF.',
+      'You learn one suit at a time. Then place the pictures along your palace, or chain them.',
+      'Champions go further with PAO: a person, an action and an object for every card, so three cards make one image.',
     ],
-    example: { q: '3♠  9♦  K♥', w: ['3♠ = S-M → SUMO', '9♦ = D-P → DIP', 'K♥ = KING (picture cards are themselves)'], a: 'A sumo dips a king into salsa' },
+    example: { q: '3♠  9♦  K♥', w: ['3♠ = S-M → SUMO', '9♦ = D-P → DIP', 'K♥ = HULK'], a: 'A sumo dips the Hulk into salsa' },
     drill: 'cards', book: { b: 'mwe', p: 136, to: 138 },
   },
   {
@@ -293,7 +297,7 @@ const LESSONS = [
       'Most skills stop improving once they feel automatic — the “OK plateau”. You get good enough and coast.',
       'To keep improving: practise slightly faster or harder than is comfortable, so you fail sometimes.',
       'Get instant feedback and study your mistakes — which items did you drop, and why?',
-      'This app does it for you: every drill gets harder when you ace it and eases off when you miss.',
+      'This app does it for you: maths and memory drills both get harder once you are accurate and quick, and ease off when you struggle.',
     ],
     example: { q: 'Typing / cards / sums', w: ['Push past your speed', 'Notice the errors', 'Fix that weak spot'], a: 'deliberate practice' },
     drill: null, book: { b: 'mwe', p: 141, to: 146 },
@@ -320,12 +324,12 @@ const PEGS = ['sauce','suit','sun','sumo','sore','sail','sash','sock','sofa','so
   'bus','bat','bun','bomb','bear','bell','beach','book','beef','baby'];
 const DIGIT_SOUNDS = ['s / z','t / d','n','m','r','l','j / sh / ch','k / g','f / v','p / b'];
 
-/* Card words: suit sound + value sound (A=1 … 10=0); J Q K are themselves. */
+/* Card words: suit sound + value sound (A=1 … 10=0). Court cards are people: kings powerful men, queens women, jacks small or cheeky. */
 const CARD_WORDS = {
-  S: { A:'suit', 2:'sun', 3:'sumo', 4:'sore', 5:'sail', 6:'sash', 7:'sock', 8:'sofa', 9:'soap', 10:'seas', J:'jack', Q:'queen', K:'king' },
-  H: { A:'hat', 2:'hen', 3:'ham', 4:'hare', 5:'hill', 6:'hash', 7:'hook', 8:'hoof', 9:'hoop', 10:'hose', J:'jack', Q:'queen', K:'king' },
-  D: { A:'dot', 2:'dune', 3:'dome', 4:'door', 5:'doll', 6:'dish', 7:'duck', 8:'dove', 9:'dip', 10:'dice', J:'jack', Q:'queen', K:'king' },
-  C: { A:'cat', 2:'can', 3:'cam', 4:'car', 5:'coal', 6:'cash', 7:'cook', 8:'cafe', 9:'cap', 10:'case', J:'jack', Q:'queen', K:'king' },
+  S: { A:'suit', 2:'sun', 3:'sumo', 4:'sore', 5:'sail', 6:'sash', 7:'sock', 8:'sofa', 9:'soap', 10:'seas', J:'scout', Q:'siren', K:'sultan' },
+  H: { A:'hat', 2:'hen', 3:'ham', 4:'hare', 5:'hill', 6:'hash', 7:'hook', 8:'hoof', 9:'hoop', 10:'hose', J:'hobbit', Q:'heiress', K:'hulk' },
+  D: { A:'dot', 2:'dune', 3:'dome', 4:'door', 5:'doll', 6:'dish', 7:'duck', 8:'dove', 9:'dip', 10:'dice', J:'dwarf', Q:'diva', K:'dracula' },
+  C: { A:'cat', 2:'can', 3:'cam', 4:'car', 5:'coal', 6:'cash', 7:'cook', 8:'cafe', 9:'cap', 10:'case', J:'clown', Q:'cleopatra', K:'cowboy' },
 };
 
 const WORDS = ('apple anchor ant arrow axe baby balloon banana barrel basket bat bathtub beard bed bee bell bicycle'
@@ -445,15 +449,15 @@ LESSONS.push(
   },
 
   {
-    id: 'r5b', track: 'mem', title: 'Pegs 50–99 + speed', tag: 'Finish the number alphabet',
+    id: 'r5b', track: 'mem', title: 'Pegs at full speed', tag: 'From knowing them to seeing them',
     steps: [
-      'You have 00–49. Now learn 50–99 the same way: lace, light, lion … baby.',
+      'By now you have most of the pegs. Knowing one after five seconds is too slow to use, so now you chase speed.',
       'Say the image, not the word — see the lion, smell the cheese.',
       'Goal: any two-digit number turns into a picture in under a second.',
       'If a standard word does not stick, use your own word with the same sounds. Any valid word counts in the drill.',
     ],
     example: { q: '58 · 76 · 92', w: ['58 = L-V → LAVA', '76 = K-J → CAGE', '92 = B-N → BUN'], a: 'lava pours over a cage full of buns' },
-    drill: 'major', drillOpts: { lo: 50, hi: 99 }, book: { b: 'mwe', p: 135, to: 137 },
+    drill: 'major', book: { b: 'mwe', p: 135, to: 137 },
   },
   {
     id: 'r9', track: 'mem', title: 'Chunking', tag: 'How experts see more',
@@ -480,12 +484,12 @@ LESSONS.push(
   {
     id: 'r11', track: 'mem', title: 'Words & vocabulary', tag: 'Learn hard words in one go',
     steps: [
-      'Find a sound-alike keyword inside the word. “Lethargic” → LETHAL + GARLIC.',
+      'Find an ordinary word that sounds like part of the new one. “Lethargic” → LETHAL + GARLIC.',
       'Make a picture of the keyword acting out the meaning: someone so sleepy and sluggish after lethal garlic they cannot move.',
       'Done once properly, this beats writing a word out ten times.',
-      'Bonus: this is exactly the kind of vocab that lifts IELTS writing and GMAT verbal.',
+      'The drill brings each word back days later, just before you would lose it.',
     ],
-    example: { q: '“Frugal” = careful with money', w: ['FRU-GAL → a FRUGAL GAL', 'A girl splits one grape into four portions'], a: 'frugal = thrifty' },
+    example: { q: '“Frugal” = careful with money', w: ['FRU-GAL → a FRUIT GAL', 'A girl on a fruit stall cuts one grape into four portions'], a: 'frugal = thrifty' },
     drill: 'vocab', book: { b: 'mwe', p: 77, to: 78 },
   },
   {
@@ -494,7 +498,7 @@ LESSONS.push(
       'One palace is not enough for a deck of cards or long numbers. Add more spots: the building stairwell, your street, your college.',
       'Keep spots distinct — two similar doors get mixed up.',
       'You can reuse a palace. Old images fade in a day or two; if they are still there, use another palace.',
-      'Go to the Memory tab and add spots until you have 20 or more.',
+      'Next you stretch your route to 26 spots. That is enough for a full deck at two cards a spot.',
     ],
     example: { q: 'Spots 11–15', w: ['Lift button', 'Building gate', 'Watchman’s chair', 'Paan shop', 'Bus stop'], a: 'a 15-spot route' },
     drill: 'palace', book: { b: 'mwe', p: 90, to: 100 },
@@ -516,7 +520,7 @@ LESSONS.push(
       'π = 3.14159 26535 89793 23846 26433 83279 50288 …',
       'Chop the decimals into pairs and use your pegs: 14 TIRE, 15 TOWEL, 92 BUN, 65 JAIL, 35 MULE …',
       'Place the images along your palace and walk it.',
-      'The drill adds 4 more digits every time you get them all.',
+      'The drill adds more digits every time you get them all.',
     ],
     example: { q: '3.14 15 92 65', w: ['A TIRE wrapped in a TOWEL', 'eating a BUN in JAIL'], a: '3.14159265' },
     drill: 'pi', book: { b: 'mwe', p: 194, to: 196 },
@@ -527,14 +531,13 @@ LESSONS.push(
       'Memory athletes memorise a shuffled deck in under 30 seconds. Your goal: the whole deck in under 10 minutes.',
       'Use a palace with 26+ spots and put 2 cards per spot (two images meeting).',
       'Speed comes from instant card → image. Drill the card words until you never pause.',
-      'The Cards drill grows by 2 each time you ace it — keep pushing.',
+      'The Cards drill grows every time you ace it. Keep pushing.',
     ],
     example: { q: '7♣ 4♥ at the front door', w: ['7♣ = COOK, 4♥ = HARE', 'A cook chases a hare out of the door'], a: '2 cards, 1 spot' },
     drill: 'cards', book: { b: 'mwe', p: 196, to: 212 },
   },
 );
-LESSONS.find(l => l.id === 'r5').drillOpts = { lo: 0, hi: 49 };
-LESSONS.find(l => l.id === 'r5').title = 'The Major System (00–49)';
+LESSONS.find(l => l.id === 'r5').drill = 'sounds';
 
 /* Order in which the 90-day course introduces lessons */
 const COURSE_ORDER = ['m11', 'r1', 'msq5', 'r2', 'mten', 'madd', 'r3', 'msub', 'mtip', 'r4', 'm21', 'mleap',
@@ -550,11 +553,14 @@ const READING = (() => {
     return Array.from({ length: n }, (_, k) => { const s = Math.floor(k * pages.length / n), e = Math.floor((k + 1) * pages.length / n) - 1; return [pages[s], pages[e]]; });
   };
   const s = split(smmSegs, 43), m = split(mweSegs, 42), plan = {};
+  for (let i = 0; i < 4; i++) s[34 + i] = [177 + i * 3, 179 + i * 3]; // chapter 7 over four days, then straight to chapter 9: no day runs across the gap
+  s[33][1] = 156; s[38][0] = 225;
   for (let d = 1; d <= 85; d++) plan[d] = d % 2 ? { b: 'smm', p: s[(d - 1) / 2][0], to: s[(d - 1) / 2][1] } : { b: 'mwe', p: m[d / 2 - 1][0], to: m[d / 2 - 1][1] };
+  [[157, 160], [161, 164], [165, 168], [169, 172], [173, 176]].forEach(([p, to], i) => plan[86 + i] = { b: 'smm', p, to }); // chapter 6 fills the last five days
   return plan;
 })();
 
-const PI = '14159265358979323846264338327950288419716939937510';
+const PI = '1415926535897932384626433832795028841971693993751058209749445923078164062862089986280348253421170679';
 
 const EVENTS = [
   ['Indian Independence', 1947], ['First Moon landing', 1969], ['Berlin Wall falls', 1989], ['First iPhone released', 2007],

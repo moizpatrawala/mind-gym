@@ -3,27 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Mind Gym</title>
+<meta name="theme-color" content="#0c0c0c">
+<title>Recall</title>
 <meta name="description" content="90 days of mental maths and memory training, 20 minutes a day.">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
-<aside class="side">
-  <div class="brand"><span class="mark"><i></i><i></i></span><div><b>Mind Gym</b><small>Math · Memory</small></div></div>
-  <nav id="nav">
-    <a href="#/today" data-v="today"><span>Today</span><kbd>1</kbd></a>
-    <a href="#/learn" data-v="learn"><span>Learn</span><kbd>2</kbd></a>
-    <a href="#/drills" data-v="drills"><span>Math<span class="navx"> drills</span></span><kbd>3</kbd></a>
-    <a href="#/memory" data-v="memory"><span>Memory</span><kbd>4</kbd></a>
-    <a href="#/library" data-v="library"><span>Library</span><kbd>5</kbd></a>
-    <a href="#/progress" data-v="progress"><span>Progress</span><kbd>6</kbd></a>
+<header class="bar">
+  <a class="brand" href="#/today">Recall</a>
+  <nav id="nav" aria-label="Main">
+    <a href="#/today" data-v="today">Desk</a>
+    <a href="#/learn" data-v="learn">Manual</a>
+    <a href="#/drills" data-v="drills">Arithmetic</a>
+    <a href="#/memory" data-v="memory">Memory</a>
+    <a href="#/library" data-v="library">Library</a>
+    <a href="#/progress" data-v="progress">Record</a>
   </nav>
-  <div class="side-foot" id="sidefoot"></div>
-</aside>
+  <button id="snd" class="snd"></button>
+</header>
 <main id="view"></main>
 <div id="focus" class="focus" hidden></div>
-<script src="content.js?v=7"></script>
-<script src="teach.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<div class="grain" aria-hidden="true"></div>
+<script src="content.js?v=13"></script>
+<script src="teach.js?v=13"></script>
+<script src="story.js?v=13"></script>
+<script src="pics.js?v=13"></script>
+<script src="agency.js?v=13"></script>
+<script src="watch.js?v=13"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

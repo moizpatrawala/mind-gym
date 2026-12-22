@@ -59,11 +59,60 @@ LESSONS.push(
   },
 );
 
-/* Basics first: one lesson a day in week 1, then one every two days or so */
-COURSE_ORDER.splice(0, COURSE_ORDER.length, 'm11', 'f1', 'r1', 'f2', 'f3', 'r2', 'f4', 'f5',
-  'mtip', 'msq5', 'r3', 'madd', 'mten', 'r4', 'msub', 'm21', 'mleap', 'r5', 'msq', 'm22', 'r5b',
-  'mclose', 'r9', 'mdiv', 'mdivis', 'r6', 'mmiss', 'mest', 'r8', 'mr70', 'r13', 'mdow', 'r11', 'm1089',
-  'mfrac', 'r12', 'mdiv2', 'r7', 'msqrt', 'r15', 'msq3', 'r16', 'mcube', 'r14');
+LESSONS.push(
+  {
+    id: 'mchg', track: 'math', title: 'Percentage change', tag: 'Up or down by how much?',
+    steps: [
+      'Find the difference first: 80 to 92 is 12.',
+      'Always compare with where it STARTED. 10% of 80 is 8.',
+      'How many of those fit in the difference? 12 ÷ 8 = 1.5, so 1.5 lots of 10% = 15%.',
+      'Watch out: going from 100 to 150 is +50%, but back from 150 to 100 is only −33%. The start changed.',
+    ],
+    example: { q: '₹240 → ₹300', w: ['Difference 60', '10% of 240 = 24', '60 ÷ 24 = 2.5 lots of 10%'], a: '25% up' },
+    drill: 'chg',
+  },
+  {
+    id: 'msucc', track: 'math', title: 'One change after another', tag: 'Why +20% then −20% is a loss',
+    steps: [
+      'Never just add the percentages. The second one works on a new number.',
+      'Do them one at a time: 100 up 20% is 120. Then 20% of 120 is 24, so down to 96.',
+      'Shortcut: add them, then add their product ÷ 100. +20 and −20: 0, then −400 ÷ 100 = −4%.',
+      'This is what happens with investments, sales on sale items, and tax on top of a discount.',
+    ],
+    example: { q: '₹100 up 30%, then down 10%', w: ['100 + 30 = 130', '10% of 130 = 13', '130 − 13'], a: '117' },
+    drill: 'succ',
+  },
+  {
+    id: 'mwavg', track: 'math', title: 'Weighted averages', tag: 'Averages when the groups differ',
+    steps: [
+      'Two groups of different sizes: the average gets pulled towards the bigger one.',
+      'Take the gap between the two values. 70 and 80: gap 10.',
+      'Move from the first value by the second group’s share. 2 tests at 70 and 3 at 80: the second group is 3 out of 5, so move 3/5 of 10 = 6.',
+      '70 + 6 = 76. Much quicker than adding everything up.',
+    ],
+    example: { q: '1 kg at ₹40 mixed with 3 kg at ₹60', w: ['Gap 20', 'Second share is 3 out of 4 → 15', '40 + 15'], a: '₹55 a kg' },
+    drill: 'wavg',
+  },
+  {
+    id: 'r17', track: 'mem', title: 'Remember what you read', tag: 'Close the book, then say it back',
+    steps: [
+      'Reading something twice feels like learning, but it mostly makes the page look familiar.',
+      'What works: close the book and pull the ideas out of your own head. The effort is what stores them.',
+      'From today, after each reading you write three things you remember, without looking.',
+      'Next time you open that book, try to recall those three before you check them.',
+      'Use it on anything: a lecture, an article, a meeting.',
+    ],
+    example: { q: 'You just read four pages', w: ['Close them', 'What were the three main points?', 'Write them in your own words'], a: 'you keep far more of it' },
+    drill: null, book: { b: 'mwe', p: 141, to: 146 },
+  },
+);
+
+/* The day each lesson first appears. Checkpoint days (every 7th) stay free from day 14. */
+const INTRO = { m11: 1, f1: 2, r1: 3, f2: 4, f3: 5, r2: 5, f4: 6, f5: 7, r5: 8, mtip: 9, r17: 10, msq5: 11, r3: 12, madd: 13,
+  mten: 15, r9: 16, msub: 17, r6: 18, m21: 19, r4: 20, mleap: 22, msq: 23, r11: 24, m22: 25, r8: 26, mclose: 27,
+  r15: 29, mdiv: 30, r7: 32, mdivis: 33, r5b: 36, mchg: 37, mmiss: 38, r13: 39, mest: 40, r12: 41, mr70: 43, r16: 44, msucc: 45, mfrac: 46,
+  mdiv2: 48, m1089: 50, r14: 51, mdow: 52, msqrt: 54, msq3: 57, mwavg: 59, mcube: 61 };
+COURSE_ORDER.splice(0, COURSE_ORDER.length, ...Object.keys(INTRO));
 
 LESSONS.find(l => l.id === 'mtip').steps.push(
   '18% GST: work out 20%, take away 2% (a tenth of it), then add that to the price.',
@@ -99,12 +148,16 @@ const WHY = {
   msqrt: 'If your guess is too small, dividing by it gives a number that is too big. The real root sits between the two, so their average lands very close.',
   msq3: 'The same up-and-down move as two-digit squares. Going to the nearest hundred makes the big multiplication simple.',
   mcube: 'The last digit of a cube depends only on the last digit of the number, and all ten are different. The size of the cube gives you the first digit, so you never actually work out a root.',
+  mchg: 'A percentage is always “out of the starting amount”. Using 10% of the start as your measuring stick turns the division into counting.',
+  msucc: 'Each percentage is taken from whatever the number is at that moment. After a rise the base is bigger, so the same percentage off takes away more than you gained.',
+  mwavg: 'If the groups were equal you would land halfway across the gap. Unequal groups just move you further towards the bigger one, by exactly its share.',
+  r17: 'Pulling something out of memory strengthens it far more than putting it in again. If you cannot recall it now, you were not going to have it next week either.',
   r1: 'Your brain evolved to remember places, people and strange events, not bare words. Give a dull word a picture with movement and feeling and it uses the strong part of your memory.',
   r2: 'In a list, forgetting one item loses you. In a chain, each picture hands you the next one, so you only need to remember the first.',
   r3: 'You already know your home without trying. Parking pictures there borrows that memory: the route gives you the order for free.',
   r4: 'A name is just a sound with nothing attached, which is why it slips away. Turn it into a thing you can see, then stick it to the face you will see again.',
   r5: 'Digits all look alike to your memory. Turning each pair into a solid object gives you something to picture.',
-  r5b: 'With all 100 pairs, any number you ever meet is already a row of pictures. The first 50 were the hard part, since the sounds are now familiar.',
+  r5b: 'With all 100 pairs, any number you ever meet is already a row of pictures. Once each one takes under two seconds, you can keep up with someone reading a phone number aloud.',
   r6: 'Ten digits is too much to hold. Five pictures in a story is easy.',
   r7: 'Cards are hard because they all look the same. One fixed picture each makes every card different.',
   r8: 'Once something feels easy your brain stops working on it. Pushing slightly past comfortable is what makes it start again.',
@@ -120,6 +173,7 @@ const WHY = {
 /* ───────────── Step-by-step methods ───────────── */
 const numsIn = q => (q.replace(/(\d),(?=\d)/g, '$1').match(/\d+(\.\d+)?/g) || []).map(Number);
 const tensOf = n => Math.floor(n / 10) * 10;
+const SOUND_HOOK = ['“Zero” starts with z.', 't has one down-stroke.', 'n has two legs.', 'm has three legs.', 'R ends the word “four”.', 'L is 50 in Roman numerals.', 'A handwritten j looks like a 6 turned round.', 'Two 7s back to back make a k.', 'A looped f looks like an 8.', '9 flipped is a p.'];
 const HOW = {
   badd(it) {
     const [a, b] = numsIn(it.q), u = b % 10, t = tensOf(b);
@@ -150,22 +204,23 @@ const HOW = {
     return [{ t: `Biggest round chunk: ${d} × ${t}.`, q: `${d} × ${t}`, a: d * t }, { t: 'What is left over?', q: `${n} − ${d * t}`, a: left }, { t: `How many ${d}s fit in that?`, q: `${left} ÷ ${d}`, a: left / d }, { t: 'Put the chunks together.', q: `${t} + ${left / d}`, a: r }];
   },
   pct(it) {
-    const [p, n] = numsIn(it.q), ten = n / 10;
+    const [p, n] = numsIn(it.q), ten = n / 10, k = Math.floor(p / 10), five = p % 10 === 5;
     if (p === 50) return [{ t: '50% is half.', q: `half of ${n}`, a: n / 2 }];
-    if (p === 25) return [{ t: 'Halve it once.', q: `half of ${n}`, a: n / 2 }, { t: 'Halve it again.', q: `half of ${n / 2}`, a: n / 4 }];
+    if (p === 25 || p === 75) { const s = [{ t: 'Halve it once.', q: `half of ${n}`, a: n / 2 }, { t: 'Halve it again. That is 25%.', q: `half of ${n / 2}`, a: n / 4 }]; if (p === 75) s.push({ t: '75% is the half plus the quarter.', q: `${n / 2} + ${n / 4}`, a: n * .75 }); return s; }
     const s = [{ t: 'Start with 10%: divide by 10.', q: `10% of ${n}`, a: ten }];
-    if (p === 5) s.push({ t: '5% is half of that.', q: `half of ${ten}`, a: ten / 2 });
-    if (p === 15) s.push({ t: '5% is half of that.', q: `half of ${ten}`, a: ten / 2 }, { t: 'Add them: 10% + 5%.', q: `${ten} + ${ten / 2}`, a: ten * 1.5 });
-    if (p === 20 || p === 30) s.push({ t: `${p}% is ${p / 10} lots of that.`, q: `${ten} × ${p / 10}`, a: ten * p / 10 });
+    if (p === 90) return s.concat({ t: '90% is everything except that 10%.', q: `${n} − ${ten}`, a: n - ten });
+    if (k > 1) s.push({ t: `${k * 10}% is ${k} lots of that.`, q: `${ten} × ${k}`, a: ten * k });
+    if (five) { s.push({ t: '5% is half of the 10%.', q: `half of ${ten}`, a: ten / 2 }); if (k) s.push({ t: `Add them: ${k * 10}% + 5%.`, q: `${ten * k} + ${ten / 2}`, a: ten * k + ten / 2 }); }
     return s;
   },
   mul11(it) {
     const [n] = numsIn(it.q), x = Math.floor(n / 10), y = n % 10, s = x + y;
+    if (n > 99) return [{ t: '× 11 is × 10 plus one more lot.', q: `${n} × 10`, a: n * 10 }, { t: `Add one more ${n}.`, q: `${n * 10} + ${n}`, a: n * 11 }];
     if (s < 10) return [{ t: 'Add the two digits.', q: `${x} + ${y}`, a: s }, { t: `Slide it between the ${x} and the ${y}.`, q: `${x} [ ${s} ] ${y}`, a: n * 11 }];
     return [{ t: 'Add the two digits.', q: `${x} + ${y}`, a: s }, { t: `${s} is too big for one spot. Keep the ${s - 10} in the middle and carry the 1 to the front.`, q: `${x} + 1`, a: x + 1 }, { t: 'Read it off: front, middle, last.', q: `${x + 1} [ ${s - 10} ] ${y}`, a: n * 11 }];
   },
-  sq5(it) { const [n] = numsIn(it.q), d = Math.floor(n / 10); return [{ t: 'First digit times the next number up.', q: `${d} × ${d + 1}`, a: d * (d + 1) }, { t: 'Stick 25 on the end.', q: `${d * (d + 1)} then 25`, a: n * n }]; },
-  sum10(it) { const [x, y] = numsIn(it.q), d = Math.floor(x / 10), p = (x % 10) * (y % 10); return [{ t: 'First digit times the next number up.', q: `${d} × ${d + 1}`, a: d * (d + 1) }, { t: 'Multiply the last digits.', q: `${x % 10} × ${y % 10}`, a: p }, { t: 'Join them. The back part always takes two digits.', q: `${d * (d + 1)} then ${String(p).padStart(2, '0')}`, a: x * y }]; },
+  sq5(it) { const [n] = numsIn(it.q), d = Math.floor(n / 10); return [{ t: d > 9 ? `The part before the last digit is ${d}. Times the next number up.` : 'First digit times the next number up.', q: `${d} × ${d + 1}`, a: d * (d + 1) }, { t: 'Stick 25 on the end.', q: `${d * (d + 1)} then 25`, a: n * n }]; },
+  sum10(it) { const [x, y] = numsIn(it.q), d = Math.floor(x / 10), p = (x % 10) * (y % 10); return [{ t: d > 9 ? `The part before the last digit is ${d}. Times the next number up.` : 'First digit times the next number up.', q: `${d} × ${d + 1}`, a: d * (d + 1) }, { t: 'Multiply the last digits.', q: `${x % 10} × ${y % 10}`, a: p }, { t: 'Join them. The back part always takes two digits.', q: `${d * (d + 1)} then ${String(p).padStart(2, '0')}`, a: x * y }]; },
   add(it) {
     const [x, y] = numsIn(it.q), out = []; let run = x;
     [[Math.floor(y / 100) * 100, 'hundreds'], [tensOf(y % 100), 'tens'], [y % 10, 'units']].forEach(([p, w]) => { if (p) { out.push({ t: `Add the ${w} of ${y}.`, q: `${run} + ${p}`, a: run + p }); run += p; } });
@@ -173,7 +228,7 @@ const HOW = {
   },
   sub(it) {
     const [x, y] = numsIn(it.q), up = Math.ceil(y / 100) * 100;
-    if (x === 1000) { const c = String(y).padStart(3, '0').split('').map(Number); return [{ t: 'Take the first digit from 9.', q: `9 − ${c[0]}`, a: 9 - c[0] }, { t: 'Take the second digit from 9.', q: `9 − ${c[1]}`, a: 9 - c[1] }, { t: 'Take the last digit from 10.', q: `10 − ${c[2]}`, a: 10 - c[2] }, { t: 'Read the three digits together.', q: `${9 - c[0]} ${9 - c[1]} ${10 - c[2]}`, a: 1000 - y }]; }
+    if (x === 1000 && y % 10 && y > 99) { const c = String(y).padStart(3, '0').split('').map(Number); return [{ t: 'Take the first digit from 9.', q: `9 − ${c[0]}`, a: 9 - c[0] }, { t: 'Take the second digit from 9.', q: `9 − ${c[1]}`, a: 9 - c[1] }, { t: 'Take the last digit from 10.', q: `10 − ${c[2]}`, a: 10 - c[2] }, { t: 'Read the three digits together.', q: `${9 - c[0]} ${9 - c[1]} ${10 - c[2]}`, a: 1000 - y }]; }
     if (up === y) return [{ t: 'Already a round hundred. Take it straight off.', q: `${x} − ${y}`, a: x - y }];
     return [{ t: `Round ${y} up to ${up} and take that away.`, q: `${x} − ${up}`, a: x - up }, { t: 'How much too many did you take?', q: `${up} − ${y}`, a: up - y }, { t: 'Give it back.', q: `${x - up} + ${up - y}`, a: x - y }];
   },
@@ -184,16 +239,30 @@ const HOW = {
   },
   sq2(it) { const [n] = numsIn(it.q), r = Math.round(n / 10) * 10, d = Math.abs(n - r), o = 2 * n - r; return [{ t: `Move ${d} to reach ${r}. Move ${d} the other way too.`, q: `${n} ${r > n ? '−' : '+'} ${d}`, a: o }, { t: 'Multiply those two.', q: `${r} × ${o}`, a: r * o }, { t: `Add ${d} squared.`, q: `${r * o} + ${d * d}`, a: n * n }]; },
   mul22(it) {
-    const [x, y] = numsIn(it.q), u = y % 10, t = tensOf(y);
-    if (!u) return [{ t: 'Leave the zero out first.', q: `${x} × ${y / 10}`, a: x * y / 10 }, { t: 'Put the zero back.', q: `${x * y / 10} × 10`, a: x * y }];
-    if (u >= 8) return [{ t: `${y} is nearly ${t + 10}. Use that.`, q: `${x} × ${t + 10}`, a: x * (t + 10) }, { t: `That is ${10 - u} lots of ${x} too many.`, q: `${x} × ${10 - u}`, a: x * (10 - u) }, { t: 'Take it off.', q: `${x * (t + 10)} − ${x * (10 - u)}`, a: x * y }];
-    return [{ t: `Split ${y} into ${t} and ${u}. Tens first.`, q: `${x} × ${t}`, a: x * t }, { t: 'Now the units.', q: `${x} × ${u}`, a: x * u }, { t: 'Add the two.', q: `${x * t} + ${x * u}`, a: x * y }];
+    let [x, y] = numsIn(it.q);
+    if (x === y && x % 10) return x % 10 === 5 ? HOW.sq5({ q: `${x}²` }) : HOW.sq2({ q: `${x}²` });
+    if (tensOf(x) === tensOf(y) && x % 10 + y % 10 === 10) return HOW.sum10(it);
+    if (x === 11 || y === 11) return HOW.mul11({ q: `${x === 11 ? y : x} × 11` });
+    const cost = v => { const u = v % 10; return !u ? 0 : u === 9 ? 1 : u === 8 ? 2 : 2 + u; }; if (cost(x) < cost(y)) [x, y] = [y, x];
+    const u = y % 10, t = tensOf(y);
+    if (!u) return [{ t: `${y} is the easy one. Leave its zero out first.`, q: `${x} × ${y / 10}`, a: x * y / 10 }, { t: 'Put the zero back.', q: `${x * y / 10} × 10`, a: x * y }];
+    if (u >= 8) return [{ t: `${y} is nearly ${t + 10}. Use that.`, q: `${x} × ${t + 10}`, a: x * (t + 10) }, { t: `That is ${10 - u === 1 ? 'one lot' : 'two lots'} of ${x} too many.`, q: `${x} × ${10 - u}`, a: x * (10 - u) }, { t: 'Take it off.', q: `${x * (t + 10)} − ${x * (10 - u)}`, a: x * y }];
+    return [{ t: `${y} is easier to split: ${t} and ${u}. Tens first.`, q: `${x} × ${t}`, a: x * t }, { t: 'Now the units.', q: `${x} × ${u}`, a: x * u }, { t: 'Add the two.', q: `${x * t} + ${x * u}`, a: x * y }];
   },
   close(it) {
     const [x, y] = numsIn(it.q);
+    if (x > 100) { const a = x - 100, b = y - 100; return [{ t: `${x} is ${a} above 100, ${y} is ${b} above. Add the second extra to the first number.`, q: `${x} + ${b}`, a: x + b }, { t: 'That is how many hundreds you have. Now multiply the extras.', q: `${a} × ${b}`, a: a * b }, { t: 'Put them together.', q: `${x + b}00 + ${a * b}`, a: x * y }]; }
     if (x >= 88) { const a = 100 - x, b = 100 - y; return [{ t: `${x} is ${a} below 100, ${y} is ${b} below. Take the second gap off the first number.`, q: `${x} − ${b}`, a: x - b }, { t: 'That is how many hundreds you have. Now multiply the gaps.', q: `${a} × ${b}`, a: a * b }, { t: 'Put them together.', q: `${x - b}00 + ${a * b}`, a: x * y }]; }
     const base = tensOf(x), a = x - base, b = y - base; return [{ t: `Both are just above ${base}. Move the second extra onto the first number.`, q: `${x} + ${b}`, a: x + b }, { t: `Multiply by ${base}.`, q: `${base} × ${x + b}`, a: base * (x + b) }, { t: 'Multiply the two extras.', q: `${a} × ${b}`, a: a * b }, { t: 'Add it on.', q: `${base * (x + b)} + ${a * b}`, a: x * y }];
   },
+  chg(it) { const [a, b] = numsIn(it.q), d = Math.abs(a - b), ten = a / 10; return [{ t: 'Find the difference.', q: `${Math.max(a, b)} − ${Math.min(a, b)}`, a: d }, { t: `Compare with the start, ${a}. What is 10% of it?`, q: `10% of ${a}`, a: ten }, { t: 'How many lots of 10% is the difference? Then times 10.', q: `${d} ÷ ${ten} × 10`, a: Math.round(d / ten * 10) }]; },
+  succ(it) {
+    const [s, p, r] = numsIn(it.q), dir = it.q.match(/up|down/g).map(w => w === 'up' ? 1 : -1), x = s * p / 100, m = s + dir[0] * x, z = Math.round(m * r) / 100;
+    return [{ t: 'First change.', q: `${p}% of ${s}`, a: x }, { t: dir[0] > 0 ? 'Add it on.' : 'Take it off.', q: `${s} ${dir[0] > 0 ? '+' : '−'} ${x}`, a: m }, { t: 'The second change works on the NEW number.', q: `${r}% of ${m}`, a: z }, { t: dir[1] > 0 ? 'Add it on.' : 'Take it off.', q: `${m} ${dir[1] > 0 ? '+' : '−'} ${z}`, a: m + dir[1] * z }];
+  },
+  wavg(it) { const [n, a, m, b] = numsIn(it.q), g = Math.abs(b - a), mv = g / (n + m) * m; return [{ t: 'What is the gap between the two values?', q: `${Math.max(a, b)} − ${Math.min(a, b)}`, a: g }, { t: `The second group is ${m} out of ${n + m}. Take that share of the gap.`, q: `${g} ÷ ${n + m} × ${m}`, a: mv }, { t: `Move that far from ${a} towards ${b}.`, q: `${a} ${b > a ? '+' : '−'} ${mv}`, a: b > a ? a + mv : a - mv }]; },
+  sound(it) { return it.word ? [{ t: `Ignore the vowels. Listen for: ${it.code.split('').map(d => DIGIT_SOUNDS[+d]).join(', then ')}.` }, { t: `${it.word.toUpperCase()} = ${it.code}.` }] : [{ t: `${DIGIT_SOUNDS[it.a]} is always ${it.a}. ${SOUND_HOOK[it.a]}` }]; },
+  card(it) { const { r, s } = it.card, suit = { S: 'Spades start with S', H: 'Hearts start with H', D: 'Diamonds start with D', C: 'Clubs start with C' }[s]; return [{ t: `${suit}.` }, { t: 'JQK'.includes(r) ? 'Court cards are people: kings are powerful men, queens are women, jacks are small or cheeky.' : `${r} gives the sound ${DIGIT_SOUNDS[r === 'A' ? 1 : +r % 10]}.` }, { t: `So the picture is ${it.a.toUpperCase()}.` }]; },
   div1(it) {
     const [n, d] = numsIn(it.q); if (d === 5) return [{ t: 'Dividing by 5: double it first.', q: `${n} × 2`, a: n * 2 }, { t: 'Then drop the zero.', q: `${n * 2} ÷ 10`, a: n / 5 }];
     const r = n / d, h = Math.floor(r / 100) * 100, t = tensOf(r % 100), u = r % 10, out = []; let left = n;
@@ -261,7 +330,7 @@ const linkIdea = (a, b) => `${giant(a)} ${didOf(a)} ${aThing(b)}.`;
 const spotIdea = (w, spot) => `${giant(w)} ${didOf(w)} your ${spot.toLowerCase().replace(/^tv$/, 'TV')}.`;
 
 const NAME_IMG = {
-  Aarav: 'a roaring lion (a-ROAR)', Rohan: 'someone rowing a boat (ROW-an)', Kabir: 'a cab full of beer (CAB-beer)', Vihaan: 'a bee in a van (VEE-van)', Arjun: 'an archer with a bow', Ishaan: 'a fish shining (SHAAN)', Dev: 'a little devil', Karan: 'a building crane (CRANE)', Nikhil: 'a nickel coin', Rahul: 'a hula hoop (ra-HULA)', Zayn: 'a zany clown', Omar: 'a lobster (homard)',
+  Aarav: 'a roaring lion (a-ROAR)', Rohan: 'someone rowing a boat (ROW-an)', Kabir: 'a cab full of beer (CAB-beer)', Vihaan: 'a bee in a van (VEE-van)', Arjun: 'an archer with a bow', Ishaan: 'a fish shining (SHAAN)', Dev: 'a little devil', Karan: 'a building crane (CRANE)', Nikhil: 'a nickel coin', Rahul: 'a hula hoop (ra-HULA)', Zayn: 'a zany clown', Omar: 'the planet Mars (O-MARS)',
   Yusuf: 'a surfboard (you-SURF)', Imran: 'someone running (im-RAN)', Sameer: 'a mirror (sa-MIRROR)', Aditya: 'a calculator adding (ADD-itya)', Kunal: 'a canal', Neil: 'someone kneeling', Ravi: 'a plate of ravioli', Siddharth: 'a dart in a seed (SEED-dart)', Liam: 'a lime', Noah: 'an ark full of animals', Lucas: 'a lock (LOCK-us)', Leo: 'a lion', Oscar: 'the golden film award', Felix: 'a black cat',
   Priya: 'a pier by the sea', Ananya: 'a pineapple (ananas)', Diya: 'a lit oil lamp (a diya)', Isha: 'an ice cube (ICE-sha)', Meera: 'a mirror', Tanvi: 'a tan van', Kavya: 'caviar', Riya: 'a rear-view mirror (REAR)', Sana: 'a sauna', Zara: 'a Zara shopping bag', Aisha: 'a big eye (EYE-sha)', Nisha: 'a bowl of nachos', Pooja: 'a puja thali with flowers', Neha: 'a bent knee (KNEE-ha)',
   Anika: 'an ant in sneakers (ANT-sneaker)', Mira: 'a meerkat', Emma: 'an emu', Chloe: 'a clover leaf', Sofia: 'a sofa', Hannah: 'a hand (HAND-a)', Freya: 'a frying pan (FRY-a)', Ruby: 'a red ruby', Maya: 'a Mayan pyramid', Lara: 'a ladder', Ines: 'a nest (i-NEST)', Elena: 'an elephant leaning',
@@ -270,13 +339,13 @@ const NAME_IMG = {
 /* sound-alike keyword → picture, for every vocabulary word */
 const VOCAB_IMG = {
   meticulous: 'METAL rulers: someone measuring every grain of rice', pragmatic: 'a PRAM fixed with tape: not pretty, but it works', ambiguous: 'a BIG US map with arrows pointing both ways', candid: 'a CANDY jar made of clear glass: nothing hidden', lucid: 'the LID comes off and light floods in', tenacious: 'a TENNIS player who returns every single ball', frugal: 'a FRUIT GAL cutting one grape into four', prolific: 'a PRO painter finishing a canvas every minute', eloquent: 'an ELEPHANT giving a perfect speech', ephemeral: 'a FEMALE mayfly that lives one day',
-  mitigate: 'a MITTEN holding back a slamming GATE', exacerbate: 'pouring ACID on a wound', alleviate: 'a LEVER lifting a weight off your chest', scrutinise: 'a SCREW under a giant magnifying glass', corroborate: 'two ROBOTS giving the same alibi', refute: 'a FLUTE snapped in half by a lawyer holding proof', deter: 'a big DETOUR sign turning people away', foster: 'a FOSTER parent watering a child like a plant', undermine: 'someone digging a MINE UNDER a house', bolster: 'a long BOLSTER pillow propping up a wall',
+  mitigate: 'a MITTEN holding back a slamming GATE', exacerbate: 'pouring ACID on a wound', alleviate: 'a LEVER lifting a weight off your chest', scrutinise: 'a SCREW under a giant magnifying glass', corroborate: 'two ROBOTS giving the same alibi', refute: 'a FLUTE snapped in half by a lawyer holding proof', deter: 'a big DETOUR sign turning people away', foster: 'FROST melting so a seedling can grow', undermine: 'someone digging a MINE UNDER a house', bolster: 'a BOULDER rolled in to prop up a leaning wall',
   curtail: 'CUT the TAIL off a kite', augment: 'AUGUST heat making a balloon swell', plausible: 'an audience APPLAUDING: yes, that could be true', viable: 'a seedling in a VIAL that actually grows', robust: 'a ROBOT you hit with a hammer and nothing happens', volatile: 'a VOLCANO calm one second, erupting the next', stagnant: 'a STAG standing in a still, green pond', lucrative: 'a LUCKY CRATE full of cash', prudent: 'a PRUNE stored away for winter', arbitrary: 'a referee (ARBITER) deciding with a coin toss',
   coherent: 'a COAT with every button lined up', concise: 'a CONE squashed into one neat line', verbose: 'a man with VERBS pouring endlessly from his mouth', redundant: 'a RED UNDERCOAT worn under five others', obsolete: 'a SOLE on a worn-out shoe in a museum', contentious: 'a TENT with two families fighting over it', consensus: 'a CENSUS where everyone ticks the same box', discrepancy: 'a DISC that does not fit its case', anomaly: 'one NORMAL line of ducks and a purple one', paradox: 'a PAIR OF DOCS, each saying the other is lying',
   dichotomy: 'a DIE cut clean in two', empirical: 'an EMPEROR in a lab coat counting results', anecdotal: 'an aunt with a NECKLACE telling her one story', inherent: 'something you INHERIT and can never take off', implicit: 'an IMP winking instead of saying it', explicit: 'an EXIT sign in huge letters', tacit: 'a TASSEL handshake with no words', covert: 'a spy hiding under a COVER', benevolent: 'BEN giving away violins', altruistic: 'someone putting their own food on an ALTAR for others',
-  apathetic: 'someone on a PATH who cannot be bothered to walk', ambivalent: 'an AMBULANCE at a fork, driving both ways', diligent: 'a DILIGENT ant polishing a dill pickle', lethargic: 'LETHAL GARLIC that puts everyone to sleep', resilient: 'a SILICONE ball that always springs back', scrupulous: 'a SCOOP of sugar returned because it was one grain over', impartial: 'a judge with scales cut into equal PARTS', stringent: 'a STRING pulled painfully tight', rigorous: 'a RIG checked bolt by bolt', superficial: 'a SURFER who never goes under the surface',
-  profound: 'a PRO diver who FOUND the sea floor', pivotal: 'one PIVOT screw holding up a whole bridge', paramount: 'the PARAMOUNT mountain, above everything else', negligible: 'a NECKLACE bead so tiny you lose it', incremental: 'INCH by inch up a ladder', unprecedented: 'a PRESIDENT who is a penguin: never seen before', inevitable: 'a TABLE rolling downhill that nobody can stop', imminent: 'a MINT about to drop off a ledge', sporadic: 'SPORES popping up here and there', transient: 'a TRAIN rushing past and gone',
-  ubiquitous: 'the same BISCUIT on every table you see', complacent: 'a man asleep in a PLACE on fire', conspicuous: 'someone in PINK at a funeral', meagre: 'a MEAGRE plate with one pea', lavish: 'a golden LAVATORY', austere: 'an OYSTER on a bare stone table', affluent: 'money in a river FLOWING past', indigenous: 'INDIA’s oldest tree, rooted where it began', proliferate: 'rabbits with LIFE popping out everywhere', dwindle: 'a WINDOW shrinking to a dot',
+  apathetic: 'someone on a PATH who cannot be bothered to walk', ambivalent: 'an AMBULANCE at a fork, driving both ways', diligent: 'a GENT polishing every DILL pickle in the jar', lethargic: 'LETHAL GARLIC that puts everyone to sleep', resilient: 'a SILICONE ball that always springs back', scrupulous: 'a SCOOP of sugar returned because it was one grain over', impartial: 'a judge with scales cut into equal PARTS', stringent: 'a STRING pulled painfully tight', rigorous: 'a RIG checked bolt by bolt', superficial: 'a SURFER who never goes under the surface',
+  profound: 'a PRO diver who FOUND the sea floor', pivotal: 'one PIVOT screw holding up a whole bridge', paramount: 'a PARROT on a MOUNTAIN top, above everything else', negligible: 'a NECKLACE bead so tiny you lose it', incremental: 'INCH by inch up a ladder', unprecedented: 'a PRESIDENT who is a penguin: never seen before', inevitable: 'a TABLE rolling downhill that nobody can stop', imminent: 'a MINT about to drop off a ledge', sporadic: 'SPORES popping up here and there', transient: 'a TRAIN rushing past and gone',
+  ubiquitous: 'the same BISCUIT on every table you see', complacent: 'a man asleep in a PLACE on fire', conspicuous: 'someone in PINK at a funeral', meagre: 'an EAGER boy handed a plate with one pea', lavish: 'a golden LAVATORY', austere: 'an OYSTER on a bare stone table', affluent: 'money in a river FLOWING past', indigenous: 'INDIA’s oldest tree, rooted where it began', proliferate: 'rabbits with LIFE popping out everywhere', dwindle: 'a WINDOW shrinking to a dot',
   emulate: 'an EMU copying your walk', circumvent: 'a CIRCUS performer walking round the fence', elicit: 'LICKING a lolly until the answer comes out', allocate: 'handing each person their own LOCKER', substantiate: 'a SUBSTANCE placed on the table as proof', juxtapose: 'a JUG and a TOAST POSED side by side', nuance: 'a NEW ANT, one shade different from the rest', catalyst: 'a CAT with a LIST making everyone run', hegemony: 'a HEDGEHOG on a throne of MONEY', benign: 'BEN the gentle NINE-year-old',
   detrimental: 'a DENT in a metal car', conducive: 'a train CONDUCTOR waving everyone through', feasible: 'a FEAST you can easily cook',
 };
