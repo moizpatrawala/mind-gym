@@ -204,7 +204,7 @@ async function addBook(id, file) {
   if (!file || !/pdf$/i.test(file.type || file.name)) { alert('Pick a PDF file.'); return; }
   try { await BookStore.put(id, file); } catch (e) { alert('This browser would not keep the file. Private windows cannot store books, so open the site in a normal window.'); return; }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
-  await loadBooks(); save(); if (F.hidden) route();
+  await loadBooks(); save(); if (F.hidden && !$('.boot')) route();
 }
 async function dropBook(id) { if (!confirm('Take your copy of this book off this device?')) return; await BookStore.drop(id); await loadBooks(); route(); }
 const offsetOf = id => (S.bookOffset && S.bookOffset[id]) || 0;
